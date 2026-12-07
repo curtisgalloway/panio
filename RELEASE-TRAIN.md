@@ -179,6 +179,6 @@ feeds needs re-reading before `--update` re-pins it.
 | `cli/src/skills.rs` | c252a02ecd41 | Smoke contract S2; Channels: homebrew, windows |
 | `cli/src/daemons.rs` | d316c8352912 | Smoke contract S3 |
 | `scripts/ci-coverage-check.sh` | bfb5f20bafc3 | Project: helpers |
-| `scripts/sync-brik.sh` | 44b75b9c2091 | Channels: windows |
+| `scripts/sync-brik.sh` | 27fc77e0ef53 | Channels: windows |
 | `README.md` | 965e8a200cbe | Channels: source; Publish: re-verify apt |
 | `AGENTS.md` | 0447f2b6bc33 | Project: bump rules, tag format; Publish |

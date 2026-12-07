@@ -44,6 +44,9 @@ SSH_OPTS=(-o BatchMode=yes -o ServerAliveInterval=20)
 [ -n "${BRIK_SSH_AGENT:-}" ] && SSH_OPTS+=(-o "IdentityAgent=${BRIK_SSH_AGENT}")
 cd "$(dirname "$0")/.."
 # $DEST is meant to expand here, on the client, into the remote command line.
+# COPYFILE_DISABLE stops macOS tar adding an AppleDouble "._<name>" file
+# beside every file that has extended attributes; the Windows side would
+# otherwise end up with hundreds of stray ._ files. Other tars ignore it.
 # shellcheck disable=SC2029
-tar czf - --exclude=target --exclude=.git "$@" \
+COPYFILE_DISABLE=1 tar czf - --exclude=target --exclude=.git "$@" \
   | ssh "${SSH_OPTS[@]}" "$HOST" "tar xzf - -C $DEST"
