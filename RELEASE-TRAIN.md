@@ -124,7 +124,7 @@ enough.
 - artifact: `panio-X.Y.Z-x86_64-pc-windows-msvc.zip` plus `.sha256`
 - workflow job: package-windows
 - host: windows-bench
-- build: sync sources to the bench host the way `scripts/sync-brik.sh` does (`tar` over ssh, excluding `target` and `.git`); on the host mirror the `package-windows` job's "Build every crate" step (cli, every helper, `ocr/winocr`, with `$env:PANIO_VERSION = "X.Y.Z"` set first), stage `panio\panio.exe`, `panio\libexec\*.exe`, and `panio\share\panio\skills\<name>\SKILL.md`; `Compress-Archive`; write the sidecar as the job does. Anything beyond a one-liner goes in a `.ps1` copied over and run with `pwsh -NoProfile -File`; PowerShell quoting over ssh is not worth fighting
+- build: sync sources to the bench host the way `scripts/sync-windows.sh` does (`tar` over ssh, excluding `target` and `.git`); on the host mirror the `package-windows` job's "Build every crate" step (cli, every helper, `ocr/winocr`, with `$env:PANIO_VERSION = "X.Y.Z"` set first), stage `panio\panio.exe`, `panio\libexec\*.exe`, and `panio\share\panio\skills\<name>\SKILL.md`; `Compress-Archive`; write the sidecar as the job does. Anything beyond a one-liner goes in a `.ps1` copied over and run with `pwsh -NoProfile -File`; PowerShell quoting over ssh is not worth fighting
 - install like a user: `Expand-Archive` into a fresh temp dir; a new `pwsh` with that dir's `panio\` prepended to `PATH` and `USERPROFILE`, `APPDATA`, `LOCALAPPDATA` pointed at a fresh temp dir
 - smoke: S1..S6 (S7 n/a); S6 is `libexec\winocr.exe --json <tiny png>`
 - cleanup: nothing to undo; the zip and install dir stay under the host's build-logs dir
@@ -179,6 +179,6 @@ feeds needs re-reading before `--update` re-pins it.
 | `cli/src/skills.rs` | c252a02ecd41 | Smoke contract S2; Channels: homebrew, windows |
 | `cli/src/daemons.rs` | d316c8352912 | Smoke contract S3 |
 | `scripts/ci-coverage-check.sh` | bfb5f20bafc3 | Project: helpers |
-| `scripts/sync-brik.sh` | 44b75b9c2091 | Channels: windows |
+| `scripts/sync-windows.sh` | 8e01e028c030 | Channels: windows |
 | `README.md` | 965e8a200cbe | Channels: source; Publish: re-verify apt |
 | `AGENTS.md` | 0447f2b6bc33 | Project: bump rules, tag format; Publish |
