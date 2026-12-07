@@ -173,8 +173,8 @@ The Windows bench host (`lab-host-1` in examples; its real name, address and
 checkout path are private and live outside this repo) is reached over SSH, which
 lands in PowerShell 7. `$HOME` there is the Windows account's `C:\Users\…`, a
 different account name than on the Mac, and the repo is cloned under it.
-`BRIK_HOST=<ssh host> BRIK_DEST=<checkout, forward slashes>
-scripts/sync-brik.sh <crate>…` pushes sources there; both variables are required,
+`WINDOWS_HOST=<ssh host> WINDOWS_DEST=<checkout, forward slashes>
+scripts/sync-windows.sh <crate>…` pushes sources there; both variables are required,
 with no defaults, and the script excludes `target/` (gigabytes; stalls the
 transfer). The MSVC linker resolves without a Developer Prompt.
 
