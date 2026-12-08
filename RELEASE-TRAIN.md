@@ -170,7 +170,7 @@ feeds needs re-reading before `--update` re-pins it.
 
 | path | blob | feeds |
 |---|---|---|
-| `.github/workflows/release.yml` | 6511506f29d7 | Channels (every arm's build and staging), Publish |
+| `.github/workflows/release.yml` | 14718ebfd2b6 | Channels (every arm's build and staging), Publish |
 | `.github/workflows/docs.yml` | 68d4d2263897 | Publish: re-verify apt |
 | `packaging/nfpm.yaml` | 3c8d9bd416f2 | Channels: deb |
 | `packaging/scripts/build-apt-repo.sh` | 27379213bcea | Channels: deb, install like a user |
