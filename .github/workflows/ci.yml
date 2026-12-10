@@ -130,7 +130,7 @@ jobs:
             1) echo "::warning title=Release-train profile pins are stale::A source pinned in RELEASE-TRAIN.md changed. The release workflow will refuse to build until the sections it feeds are re-read and re-pinned; see the log above for which rows." ;;
             *) exit "$rc" ;;
           esac
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Test the checker itself, and the other script guards
         # The step above only reports whether this tree's pins are current; it passes
         # just as well against a checker that has stopped checking. These run
@@ -176,7 +176,7 @@ jobs:
         shell: bash
         working-directory: ${{ github.workspace }}
         run: bash scripts/ci-doc-only.sh strip
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Sync from the lockfile
         run: uv sync --frozen
       - name: Format check
@@ -208,7 +208,7 @@ jobs:
         shell: bash
         working-directory: ${{ github.workspace }}
         run: bash scripts/ci-doc-only.sh strip
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Test
         run: uv run --with pytest --with pillow pytest -q ocr/tests
 
