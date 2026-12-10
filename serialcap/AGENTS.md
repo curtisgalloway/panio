@@ -58,7 +58,11 @@ serialcap/       Rust crate: serial console daemon (parallels hdmicap)
                  resets or restarts. Before its first journal read, health gates
                  a live boundary ahead of the persisted watermark;
                  catch-up timeout is timeout, and real journal faults remain
-                 explicit (#317)
+                 explicit (#317). Each record is measured once (`Step`, then
+                 `commit`; `result_len` adds the measured lengths), never by
+                 re-encoding what was acquired: a USB adapter that delivers a
+                 byte per read makes a boot log tens of thousands of records,
+                 and re-encoding per record made a wait quadratic in them
     transact.rs  POST /transact (#301): take the interface's transaction lock
                  (SerialHandle::transaction, fair tokio RwLock held for write),
                  read the receive boundary (epoch + last_rx_seq) BEFORE writing,
