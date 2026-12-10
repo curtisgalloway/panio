@@ -52,6 +52,9 @@ type fakeDevice struct {
 	// only as a binary frame on a handshaken "hidrpc" channel.
 	noJSONWheel bool
 	hidLabels   []string // labels of every non-"rpc" data channel opened
+	// hidGate, when set, holds every HID-RPC wheel frame until it is closed,
+	// as a slow "hidrpc" stream would. The handshake is not held.
+	hidGate chan struct{}
 
 	offers  []string // SDP of every offer received
 	videoAU [][]byte // when set, answer with an H.264 track playing these access units
@@ -306,6 +309,12 @@ func (d *fakeDevice) handleHID(dc *webrtc.DataChannel, data []byte) {
 		line = "hidrpc handshake"
 		_ = dc.Send([]byte{hidTypeHandshake, hidRPCVersion})
 	case hidTypeWheel:
+		d.mu.Lock()
+		gate := d.hidGate
+		d.mu.Unlock()
+		if gate != nil {
+			<-gate
+		}
 		if len(data) != 3 {
 			line = fmt.Sprintf("hidrpc malformed wheel % x", data)
 		} else if !newFirmware {
