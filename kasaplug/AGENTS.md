@@ -19,7 +19,9 @@ kasaplug/        Rust crate: standalone helper for TP-Link Kasa smart plugs
                  index in get_sysinfo's `children` for a strip (the app's
                  "Plug 1" is 0), 0 for a plug's own `relay_state`. A strip's
                  request names the outlet in `context.child_ids`. Commands:
-                 `status [id]`, `state [id]`, `on/off [id]`, `cycle [id]`;
+                 `status [id]`, `state [id]`, `meter [id]` (one JSON line, the
+                 meter_cmd hook; read-only; non-zero exit, nothing on stdout,
+                 when the device has no meter), `on/off [id]`, `cycle [id]`;
                  `on/off/cycle` confirm by re-reading get_sysinfo. `doctor
                  [id] [--json]`: read-only (get_sysinfo only, never
                  set_relay_state), checks reachable/auth/switch, `--json`
