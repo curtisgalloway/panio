@@ -709,6 +709,7 @@ fn cli_call(tool: &str, args: &Value) -> Result<CliCall, String> {
                 write(argv)
             }
         }
+        "power_meter" => read(vec![s("power-meter"), s("-t"), a.target()?, s("--json")]),
         "lease_acquire" | "lease_renew" | "lease_release" => {
             let verb = &tool["lease_".len()..];
             let mut argv = vec![s("lease"), s(verb), s("-t"), a.target()?];
@@ -1025,6 +1026,14 @@ fn tool_list() -> Value {
             "annotations": { "readOnlyHint": true },
         },
         {
+            "name": "power_meter",
+            "description": "Report the target's present power draw as JSON: \
+                {\"target\",\"power_w\"} plus \"voltage_v\" and \"current_a\" when the meter \
+                has them. Needs a meter_cmd on the target's power channel.",
+            "inputSchema": schema(&[]),
+            "annotations": { "readOnlyHint": true },
+        },
+        {
             "name": "power_on",
             "description": "Switch the target's power on.",
             "inputSchema": schema(&[("level", level_schema())]),
@@ -1325,6 +1334,7 @@ mod tests {
                 "action_list",
                 "action_run",
                 "power_state",
+                "power_meter",
                 "power_on",
                 "power_off",
                 "power_cycle",
@@ -1413,6 +1423,7 @@ mod tests {
             ("action_list", json!({ "target": "pi5" })),
             ("action_run", json!({ "target": "pi5", "name": "boot-usb" })),
             ("power_state", json!({ "target": "pi5" })),
+            ("power_meter", json!({ "target": "pi5" })),
             ("power_on", json!({ "target": "pi5" })),
             ("power_off", json!({ "target": "pi5" })),
             ("power_cycle", json!({ "target": "pi5" })),
@@ -1585,6 +1596,14 @@ mod tests {
                 .unwrap()
                 .writes
         );
+    }
+
+    #[test]
+    fn power_meter_maps_to_a_read_only_json_call() {
+        let call = cli_call("power_meter", &json!({ "target": "pi5" })).unwrap();
+        assert!(!call.writes);
+        assert_eq!(call.argv, ["power-meter", "-t", "pi5", "--json"]);
+        assert!(cli_call("power_meter", &json!({})).is_err());
     }
 
     #[test]
