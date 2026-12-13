@@ -714,6 +714,7 @@ panio power on  [target] [--level L] # run on_cmd hook (error with hint if unset
 panio power off [target] [--level L] # run off_cmd hook (error with hint if unset)
 panio power-cycle [target] [--level L]  # run cycle_cmd hook
 panio power-state [target] [--level L]  # state_cmd stdout ("on"/"off") or serial sense-line
+panio power-meter [target] [--json]     # meter_cmd: present power draw, e.g. "Power 1.2 W  (123.1 V, 0.016 A)"
 panio serial dtr [target] [--ms N]   # pulse DTR line on J2 header (opt-in; see below)
 panio serial reset [target]          # soft reset via brief DTR pulse (opt-in)
 ```
@@ -723,12 +724,23 @@ Configure hooks with `panio power set`:
 ```
 panio power set -t <name> \
     [--cycle-cmd <cmd>] [--on-cmd <cmd>] [--off-cmd <cmd>] [--state-cmd <cmd>] \
+    [--meter-cmd <cmd>] \
     [--serial-interface console]   # default DTR interface when several opt in
 ```
 
-All four hooks are optional and run via `sh -c`. `power-state` uses `state_cmd`
+All four switching hooks are optional and run via `sh -c`. `power-state` uses `state_cmd`
 if set (first whitespace token of stdout must be `on` or `off`); falls back to
 the serial sense-line otherwise.
+
+`meter_cmd` (`--meter-cmd`, whole channel, not with `--level`) reports what the
+target is drawing: it must exit 0 and print one JSON object on its first
+stdout line, `{"power_w": 1.2, "voltage_v": 123.1, "current_a": 0.016}`
+(`power_w` required; the others optional). An off outlet reads 0 W.
+`power-meter --json` prints `{"target","power_w",...}`. No `meter_cmd` exits 3;
+a failing hook or output outside the contract exits 101. A reading never
+switches anything. `kasaplug -d <dev> meter [id]` and `shellyplug -d <dev>
+meter [id]` print the contract line; other helpers do not have it yet. The MCP
+tool is `power_meter` (read-only).
 
 **Power levels (soft vs hard).** A target with more than one power layer (a
 board MCU or PMIC switch, and a mains/DC cut behind it) may define named

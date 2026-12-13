@@ -5,7 +5,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # Design: reading a target's current power draw
 
-Status: proposed, 2026-12-13. Small change.
+Status: implemented. Small change.
 
 ## Terms
 

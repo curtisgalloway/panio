@@ -15,7 +15,9 @@ panio switches a target's power two ways:
   `cycle_cmd`, `state_cmd`), set with `panio power set` and run via `sh -c`.
   Use them for a smart plug, a USB hub, Intel AMT, or a script. A target with
   more than one power layer can add named
-  [power levels](#power-levels-soft-and-hard) (`soft`, `hard`) beside them.
+  [power levels](#power-levels-soft-and-hard) (`soft`, `hard`) beside them. A
+  fifth, `meter_cmd`, reports the target's present power draw
+  ([Reading power draw](#reading-power-draw-meter_cmd)).
 
 Device-specific logic never goes in the core crates; it lives in helper
 binaries behind the hooks (`cambrionix` is the canonical example). To support
@@ -163,7 +165,7 @@ So a DTR pulse is a power cycle of exactly the pulse length. Two gotchas:
 
 ## Generic power hooks
 
-All four hooks are optional and independent:
+The four switching hooks and the optional meter hook are independent:
 
 ```bash
 panio power set -t <target> \
@@ -171,6 +173,7 @@ panio power set -t <target> \
     [--on-cmd    <cmd>]   \   # panio power on
     [--off-cmd   <cmd>]   \   # panio power off
     [--state-cmd <cmd>]   \   # panio power-state (stdout: "on" or "off")
+    [--meter-cmd <cmd>]   \   # panio power-meter (stdout: one JSON line)
     [--serial-interface <name>]   # default DTR interface when several opt in
     [--host <labhost>]
 ```
@@ -183,8 +186,8 @@ helpers:
 | `cambrionix` | A port on a Cambrionix USB hub | [Cambrionix hub control](#cambrionix-hub-control) |
 | `dsdrelay` | A channel of a DSD TECH USB serial relay board (NC wiring) | [USB serial relay board control](#usb-serial-relay-board-control-dsdrelay) |
 | `zigplug` | A Zigbee smart plug | [Zigbee smart plug control](#zigbee-smart-plug-control-zigplug) |
-| `shellyplug` | A Shelly Wi-Fi plug or relay | [Shelly smart plug control](#shelly-smart-plug-control-shellyplug) |
-| `kasaplug` | An outlet of a TP-Link Kasa Wi-Fi plug or power strip | [Kasa smart plug control](#kasa-smart-plug-control-kasaplug) |
+| `shellyplug` | A Shelly Wi-Fi plug or relay (also reads its power draw) | [Shelly smart plug control](#shelly-smart-plug-control-shellyplug) |
+| `kasaplug` | An outlet of a TP-Link Kasa Wi-Fi plug or power strip (also reads its power draw) | [Kasa smart plug control](#kasa-smart-plug-control-kasaplug) |
 | `amt` | An Intel AMT (vPro) machine's own power | [Intel AMT power control](#intel-amt-power-control-amt) |
 | `dsdble` | A channel of a DSD TECH Bluetooth LE relay board (NC wiring; wireless fallback, no state read-back) | [Bluetooth LE relay board control](#bluetooth-le-relay-board-control-dsdble) |
 
@@ -269,6 +272,7 @@ panio power on  [target]        # run on_cmd; error with config hint when unset
 panio power off [target]        # run off_cmd; error with config hint when unset
 panio power-cycle [target]      # run cycle_cmd
 panio power-state [target]      # state_cmd if set; else serial sense-line
+panio power-meter [target]      # meter_cmd: the target's present power draw
 ```
 
 **`power-cycle`** runs `cycle_cmd` with no built-in timing; the script owns the
@@ -291,6 +295,60 @@ non-executable script (shell code 127/126) exits 3 (`not_configured`). See
 **`power-state`** reads the first whitespace-delimited token of `state_cmd`'s
 stdout, which must be `on` or `off` (case-insensitive). Without `state_cmd`, it
 uses the serial sense line (sense wired, serialcap daemon running).
+
+### Reading power draw (`meter_cmd`)
+
+Some power switches also measure what flows through them. `meter_cmd` is an
+optional hook on the power channel that reports the target's present power
+draw. It is a shell command like the others, set with `--meter-cmd`:
+
+```bash
+panio power set -t pi5 --meter-cmd "kasaplug -d strip.example meter 0"
+```
+
+`meter_cmd` belongs to the whole channel, not to a named
+[power level](#power-levels-soft-and-hard): one outlet feeds the target
+whatever level switched it, so `--meter-cmd` cannot be combined with
+`--level`. A reading never switches anything.
+
+```bash
+panio power-meter pi5
+Power 1.2 W  (123.1 V, 0.016 A)
+panio power-meter pi5 --json
+{"target":"pi5","power_w":1.2,"voltage_v":123.1,"current_a":0.016}
+```
+
+Voltage and current appear only when the meter reports them; both outputs
+leave out what is absent (`Power 1.2 W`). The MCP server offers the same
+reading as the read-only `power_meter` tool.
+
+**The hook contract.** `meter_cmd` runs via `sh -c` on the host the power
+channel is bound to, and takes the same hook lock as `state_cmd`. It must exit
+0 and print one JSON object on the first line of stdout:
+
+```json
+{"power_w": 1.2, "voltage_v": 123.1, "current_a": 0.016}
+```
+
+- `power_w` is required and must be a finite number. `voltage_v` and
+  `current_a` are optional. Unknown keys are ignored, and so are any lines
+  after the first.
+- A switched-off outlet is a valid reading of 0 W, not an error.
+- stderr passes through to the terminal.
+
+**Errors.** A target with no `meter_cmd` exits 3 (`not_configured`) with a
+hint to use `--meter-cmd`; so does a missing or non-executable program (shell
+code 127/126). A hook that exits non-zero, prints nothing, or prints something
+outside the contract (`on`, a string for `power_w`, no `power_w`) exits 101
+(`helper_failed`), and the message quotes the output. See
+[Exit status and errors](errors.md).
+
+`panio doctor` checks that the `meter_cmd` program exists, like the other
+hooks. It does not take a reading.
+
+Only `kasaplug` and `shellyplug` have a `meter` command so far. For any other
+meter, write a small script that prints the line above and point `--meter-cmd`
+at it.
 
 ### Power levels (soft and hard)
 
@@ -1087,11 +1145,18 @@ shellyplug -d <host> on     [id]          # switch on, confirm by read-back
 shellyplug -d <host> off    [id]          # switch off, confirm by read-back
 shellyplug -d <host> cycle  [id] [--delay-ms 3000]
                                           # off → confirm → delay → on → confirm
+shellyplug -d <host> meter  [id]          # print the power draw as one JSON line (meter_cmd contract)
 shellyplug -d <host> doctor [id] [--json] # read-only health check (panio doctor)
 ```
 
 `state` reads `Switch.GetStatus` live on every call and fails if the device is
 unreachable.
+
+`meter` prints the switch's present power draw in the
+[`meter_cmd` contract](#reading-power-draw-meter_cmd), for example
+`{"power_w":3.095,"voltage_v":120.716,"current_a":0.05}`. It exits non-zero
+with a message, and prints nothing on stdout, when the device has no power
+metering. An off switch reads 0 W.
 
 `doctor` never switches the relay. It reports three checks: `reachable`
 (`Shelly.GetDeviceInfo` answers; model and firmware), `auth` (fails when the
@@ -1108,8 +1173,12 @@ panio power set -t target-machine \
     --on-cmd    "shellyplug -d 10.0.0.5 on 0" \
     --off-cmd   "shellyplug -d 10.0.0.5 off 0" \
     --state-cmd "shellyplug -d 10.0.0.5 state 0" \
+    --meter-cmd "shellyplug -d 10.0.0.5 meter 0" \
     --doctor
 ```
+
+`--meter-cmd` is only for a plug with metering; `panio power-meter
+target-machine` then reports its draw.
 
 `--doctor` makes `panio doctor` run `shellyplug -d 10.0.0.5 doctor --json`
 (see [Helper health checks](#helper-health-checks-doctor)).
@@ -1165,6 +1234,7 @@ kasaplug -d <host> on     [id]          # switch on, confirm by read-back
 kasaplug -d <host> off    [id]          # switch off, confirm by read-back
 kasaplug -d <host> cycle  [id] [--delay-ms 3000]
                                         # off → confirm → delay → on → confirm
+kasaplug -d <host> meter  [id]          # print the power draw as one JSON line (meter_cmd contract)
 kasaplug -d <host> doctor [id] [--json] # read-only health check (panio doctor)
 ```
 
@@ -1174,6 +1244,13 @@ the request and the whole reply, so a device that stalls mid-reply fails the
 hook instead of holding it. Text the device supplies (names, model, error
 messages) is printed with control characters replaced by spaces, since
 anyone on the network can set it.
+
+`meter` prints the outlet's present power draw in the
+[`meter_cmd` contract](#reading-power-draw-meter_cmd), for example
+`kasaplug -d strip.example meter 0` prints
+`{"power_w":3.095,"voltage_v":120.716,"current_a":0.05}`. It exits non-zero
+with a message, and prints nothing on stdout, when the device has no power
+metering. An off outlet reads 0 W.
 
 `doctor` never switches an outlet. It reports three checks: `reachable` (the
 host answers; model and firmware once the protocol works), `auth` (fails when
@@ -1191,6 +1268,7 @@ panio power set -t target-machine \
     --on-cmd    "kasaplug -d 192.0.2.10 on 4" \
     --off-cmd   "kasaplug -d 192.0.2.10 off 4" \
     --state-cmd "kasaplug -d 192.0.2.10 state 4" \
+    --meter-cmd "kasaplug -d 192.0.2.10 meter 4" \
     --doctor
 ```
 
