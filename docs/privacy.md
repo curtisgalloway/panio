@@ -12,16 +12,46 @@ party.
 ## No telemetry
 
 Panio has no telemetry, analytics, usage statistics, crash reporting,
-accounts, license checks, or automatic update checks. It never contacts the
-Panio authors, GitHub, or any other online service on its own.
+accounts, license checks, or automatic update checks. Neither Panio nor any of
+its helpers contacts the Panio authors, GitHub, or any other online service
+on its own. This holds for every helper that ships with Panio.
 
 ## What Panio connects to
 
-Panio talks only to the devices and hosts that you name in your lab file or
-on the command line: serial ports, USB devices, HDMI capture cards, smart
-plugs and power strips, network switches, Intel AMT hosts, and the control
-hosts you reach over SSH. That traffic stays between your computers and
-those devices.
+Panio and its helpers make network connections only when you run a command
+that needs one, and only to places you chose.
+
+**Your lab devices.** Each helper talks directly to the device you name,
+over your own network or a USB or serial cable. None of them uses a vendor
+cloud or account.
+
+| Helper | What it talks to |
+|---|---|
+| `shellyplug` | Shelly plugs, over their local HTTP API |
+| `kasaplug` | TP-Link Kasa plugs and strips, over their local protocol |
+| `switchport` | Network switches, over SNMP or the switch's own web page |
+| `amt` | Intel AMT hosts, over HTTP or TLS |
+| `jetkvm` | JetKVM devices, directly on your network |
+| `netbootd` | Answers DHCP, TFTP and HTTP requests from your targets |
+| `zigplug` | Zigbee plugs, through a USB Zigbee radio |
+| `hdmicap`, `serialcap`, `ch9329`, `hidrig`, `cambrionix`, `dsdrelay`, `dsdble`, `phidget`, `usbtoggle` | Local USB, serial and Bluetooth devices only |
+
+**Control hosts.** For [distributed control](distributed-control.md), Panio
+connects over SSH to the hosts in your lab file (see [SSH](#ssh)).
+
+**Lab file sync.** `panio config sync` downloads your lab file from the git
+repository or HTTPS URL you give it, with an optional access token.
+
+**Setup.** `panio setup` installs some optional parts from the Python Package
+Index (PyPI): the RapidOCR engine, when your lab file asks for GUI OCR on
+Linux, and the `zigplug` helper. The OCR model files come inside that
+download, so OCR itself never goes online.
+
+**Your own commands.** Power hooks, named actions and `--*-command` secret
+sources are shell commands that you write, and Panio runs them as written.
+For example, the Home Assistant power hook in the
+[power guide](power.md) calls your Home Assistant server. Where those
+commands send data is up to you, and Panio adds nothing to them.
 
 ## Screen capture and OCR
 
