@@ -46,7 +46,11 @@ repository or HTTPS URL you give it, with an optional access token.
 **Setup.** `panio setup` installs some optional parts from the Python Package
 Index (PyPI): the RapidOCR engine, when your lab file asks for GUI OCR on
 Linux, and the `zigplug` helper. The OCR model files come inside that
-download, so OCR itself never goes online.
+download, so OCR itself never goes online. Run from a source checkout,
+`panio setup` also builds the helpers, so Cargo downloads Rust dependencies
+from crates.io and Go downloads the `jetkvm` helper's modules through your Go
+module proxy (by default proxy.golang.org). A packaged install (winget,
+Homebrew, apt) skips those builds.
 
 **Your own commands.** Power hooks, named actions and `--*-command` secret
 sources are shell commands that you write, and Panio runs them as written.
