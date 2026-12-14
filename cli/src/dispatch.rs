@@ -91,6 +91,7 @@ pub fn build_slice(lab: &Lab, target: &str, host: &str) -> Result<String, LabErr
                 p.on_cmd.as_deref(),
                 p.off_cmd.as_deref(),
                 p.state_cmd.as_deref(),
+                p.meter_cmd.as_deref(),
                 p.serial_interface.as_deref(),
                 None,
             )?;
@@ -939,6 +940,7 @@ mod tests {
             [targets.pi5.power]
             host = "bench2"
             cycle_cmd = "boardctl cycle"
+            meter_cmd = "boardctl meter"
             [targets.pi5.power.levels.hard]
             cycle_cmd = "shellyplug -d 192.0.2.10 cycle"
             state_cmd = "shellyplug -d 192.0.2.10 state"
@@ -951,6 +953,7 @@ mod tests {
         let p = on2.targets["pi5"].power.as_ref().unwrap();
         assert_eq!(p.host, None);
         assert_eq!(p.cycle_cmd.as_deref(), Some("boardctl cycle"));
+        assert_eq!(p.meter_cmd.as_deref(), Some("boardctl meter"));
         assert_eq!(
             p.levels,
             lab.targets["pi5"].power.as_ref().unwrap().levels,

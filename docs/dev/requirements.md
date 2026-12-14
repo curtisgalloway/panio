@@ -179,6 +179,7 @@ bench checklist:
 | PWR-4 | `panio power state` — read on/off | BOTH | M | ☑ | `power-state`, `state_cmd`-backed when configured; rename only |
 | PWR-5 | `[power]` config block w/ `backend = script\|dtr\|pdu\|jtag` + on/off/reset cmds | BOTH | M | ☑ | landed 2026-06-04 as generic hooks (`cycle/on/off/state_cmd`); no backend enum, logic in helpers |
 | PWR-6 | Power commands usable as plain shell cmds (string or list) from a generator | LAVA | M | ☑ | hooks are plain `sh -c` strings |
+| PWR-M | `panio power-meter` — read the present draw (W, optional V and A) | OWNER | S | ☑ | optional `meter_cmd` hook printing one JSON line; `kasaplug`/`shellyplug` `meter`; MCP `power_meter` |
 | PWR-7 | Update `AGENTS.md` for the new `[power]` config + verbs | OWNER | M | ☑ | done with the hooks change |
 
 ### 9.2 Agnostic device-control API — Serial (core gap)

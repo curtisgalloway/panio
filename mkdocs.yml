@@ -96,6 +96,7 @@ nav:
           - OCR helper protocol: dev/ocr.md
           - HID dual-board design: dev/hid-dual-board-design.md
           - CLI error contract: dev/error-contract/design.md
+          - Power meter: dev/power-meter-design.md
       - Extending panio:
           - Adding power helpers: dev/adding-power-helpers.md
           - Agent evals: dev/agent-evals.md

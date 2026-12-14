@@ -14,7 +14,9 @@ shellyplug/      Rust crate: standalone helper for Shelly Gen2+ smart plugs/
                  relays (Plus/Pro/Gen3/Gen4) over the device's local HTTP RPC
                  API (Switch.Set/GetStatus; ureq). One-shot, stateless — no
                  daemon. Addressed by `-d <ip|host>` and `[id]` switch (default
-                 0). Commands: `status [id]`, `state [id]`, `on/off [id]`,
+                 0). Commands: `status [id]`, `state [id]`, `meter [id]` (one JSON
+                 line: `power_w`, plus `voltage_v`/`current_a` when reported),
+                 `on/off [id]`,
                  `cycle [id]`; `on/off/cycle` confirm by read-back. `doctor
                  [id] [--json]` is the reference helper doctor check (#304):
                  read-only (GetDeviceInfo, Shelly.GetStatus or

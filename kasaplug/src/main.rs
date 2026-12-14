@@ -20,6 +20,7 @@
 //! (docs/dev/adding-power-helpers.md):
 //!   state <id>    prints exactly `on` or `off`
 //!   on/off <id>   switch + read-back confirm
+//!   meter <id>    prints one JSON line of power_w, voltage_v, current_a
 //!   cycle <id>    off → confirm → delay → on → confirm
 //!   doctor --json read-only health report for `panio doctor`
 
@@ -31,7 +32,7 @@ use std::time::Duration;
 use anyhow::{anyhow, bail, Context, Result};
 use clap::{Parser, Subcommand};
 
-use proto::{relay_on, Client};
+use proto::{relay_on, Client, Realtime};
 
 /// Why every hook will fail when TCP 9999 does not speak the protocol.
 const NO_LOCAL_API: &str = "not a Kasa device, or its local API is off \
@@ -61,6 +62,7 @@ TYPICAL USE
   kasaplug -d 192.0.2.10 state         prints exactly `on` or `off`
   kasaplug -d 192.0.2.10 on|off [id]
   kasaplug -d 192.0.2.10 cycle [id] [--delay-ms 3000]
+  kasaplug -d 192.0.2.10 meter [id]    one JSON line: power_w, voltage_v, current_a
   kasaplug -d 192.0.2.10 doctor [id] [--json]   read-only health check
 
 Only the legacy local API is supported. Newer firmware on some models turns it
@@ -112,6 +114,12 @@ enum Cmd {
         #[arg(default_value_t = 0)]
         id: u32,
     },
+    /// Print the outlet's present power draw as one JSON line (hook: meter_cmd).
+    Meter {
+        /// Outlet id (default 0).
+        #[arg(default_value_t = 0)]
+        id: u32,
+    },
     /// Read-only health check (panio doctor): is the device reachable, does
     /// it answer the local API without a login, and does it have the outlet.
     /// Never switches an outlet.
@@ -150,6 +158,7 @@ fn main() -> Result<()> {
         Cmd::Off { id } => cmd_switch(&client, id, false),
         Cmd::Cycle { id, delay_ms } => cmd_cycle(&client, id, delay_ms),
         Cmd::Status { id } => cmd_status(&client, id),
+        Cmd::Meter { id } => cmd_meter(&client, id),
         Cmd::Doctor { .. } => unreachable!("handled above"),
     }
 }
@@ -360,6 +369,37 @@ fn cmd_status(client: &Client, id: u32) -> Result<()> {
     Ok(())
 }
 
+/// Round to the three decimals the meter contract reports.
+fn round3(x: f64) -> f64 {
+    (x * 1000.0).round() / 1000.0
+}
+
+/// The `meter_cmd` contract line for one reading: `power_w` is required,
+/// `voltage_v` and `current_a` are left out when the device has no value.
+fn meter_json(rt: &Realtime) -> Result<serde_json::Value> {
+    let watts = rt
+        .watts
+        .filter(|w| w.is_finite())
+        .ok_or_else(|| anyhow!("the device reported no power reading"))?;
+    let mut out = serde_json::json!({"power_w": round3(watts)});
+    for (key, value) in [("voltage_v", rt.volts), ("current_a", rt.amps)] {
+        if let Some(v) = value.filter(|v| v.is_finite()) {
+            out[key] = serde_json::json!(round3(v));
+        }
+    }
+    Ok(out)
+}
+
+/// Print an outlet's present power draw. Read-only: it never switches.
+fn cmd_meter(client: &Client, id: u32) -> Result<()> {
+    let info = client.sysinfo()?;
+    let rt = client
+        .realtime(info.outlet(id)?)?
+        .ok_or_else(|| anyhow!("outlet {id}: the device has no power metering"))?;
+    println!("{}", meter_json(&rt)?);
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -379,6 +419,8 @@ mod tests {
         states: Vec<Value>,
         ignore_on: bool,
         ignore_off: bool,
+        /// Answer `emeter` as a device without the module does.
+        no_meter: bool,
         /// Every request, as `method` or `method@<child suffix>`.
         seen: Vec<String>,
     }
@@ -397,6 +439,7 @@ mod tests {
             states: states.to_vec(),
             ignore_on: false,
             ignore_off: false,
+            no_meter: false,
             seen: Vec::new(),
         }));
         let shared = Arc::clone(&dev);
@@ -462,6 +505,9 @@ mod tests {
         }
         if req["emeter"].get("get_realtime").is_some() {
             dev.seen.push(tag("get_realtime"));
+            if dev.no_meter {
+                return json!({"emeter": {"err_code": -1, "err_msg": "module not support"}});
+            }
             return json!({"emeter": {"get_realtime": {
                 "power_mw": 3095, "voltage_mv": 120716, "current_ma": 50,
                 "total_wh": 12, "err_code": 0
@@ -610,6 +656,77 @@ mod tests {
         let (c, dev) = strip(&[1, 0]);
         cmd_status(&c, 1).unwrap();
         assert_eq!(seen(&dev), ["get_sysinfo", "get_realtime@01"]);
+    }
+
+    // ── meter ──────────────────────────────────────────────────────────
+
+    #[test]
+    fn meter_json_reports_watts_volts_amps() {
+        let rt = Realtime {
+            watts: Some(3.095),
+            volts: Some(120.716),
+            amps: Some(0.05),
+            watt_hours: Some(1.0),
+        };
+        assert_eq!(
+            meter_json(&rt).unwrap().to_string(),
+            r#"{"current_a":0.05,"power_w":3.095,"voltage_v":120.716}"#
+        );
+    }
+
+    #[test]
+    fn meter_json_omits_absent_optionals_and_requires_watts() {
+        let rt = Realtime {
+            watts: Some(1.2),
+            volts: None,
+            amps: None,
+            watt_hours: None,
+        };
+        assert_eq!(meter_json(&rt).unwrap().to_string(), r#"{"power_w":1.2}"#);
+        let none = Realtime {
+            watts: None,
+            volts: Some(120.0),
+            amps: None,
+            watt_hours: None,
+        };
+        assert!(meter_json(&none).is_err());
+    }
+
+    #[test]
+    fn meter_json_rounds_to_three_decimals() {
+        let rt = Realtime {
+            watts: Some(3.0954),
+            volts: Some(120.7164),
+            amps: Some(0.0504),
+            watt_hours: None,
+        };
+        assert_eq!(
+            meter_json(&rt).unwrap().to_string(),
+            r#"{"current_a":0.05,"power_w":3.095,"voltage_v":120.716}"#
+        );
+    }
+
+    #[test]
+    fn meter_reads_the_outlet_and_never_switches() {
+        let (c, dev) = strip(&[1, 0]);
+        cmd_meter(&c, 1).unwrap();
+        assert_eq!(seen(&dev), ["get_sysinfo", "get_realtime@01"]);
+    }
+
+    #[test]
+    fn meter_without_metering_fails_with_a_message() {
+        let (c, dev) = strip(&[1]);
+        dev.lock().unwrap().no_meter = true;
+        let err = cmd_meter(&c, 0).unwrap_err().to_string();
+        assert!(err.contains("no power metering"), "{err}");
+    }
+
+    #[test]
+    fn meter_on_a_missing_outlet_is_the_out_of_range_error() {
+        let (c, dev) = strip(&[1, 1]);
+        let err = cmd_meter(&c, 9).unwrap_err().to_string();
+        assert!(err.contains("outlet 9 not found"), "{err}");
+        assert_eq!(seen(&dev), ["get_sysinfo"]);
     }
 
     // ── doctor ─────────────────────────────────────────────────────────
