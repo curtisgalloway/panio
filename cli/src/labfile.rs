@@ -545,6 +545,7 @@ impl LabFile {
         on_cmd: Option<&str>,
         off_cmd: Option<&str>,
         state_cmd: Option<&str>,
+        meter_cmd: Option<&str>,
         serial_interface: Option<&str>,
         host: Option<&str>,
     ) -> Result<(), LabError> {
@@ -556,6 +557,7 @@ impl LabFile {
                 ("on_cmd", on_cmd),
                 ("off_cmd", off_cmd),
                 ("state_cmd", state_cmd),
+                ("meter_cmd", meter_cmd),
                 ("serial_interface", serial_interface),
                 ("host", host),
             ],
@@ -1477,6 +1479,7 @@ mod tests {
             Some("on.sh"),
             Some("off.sh"),
             Some("state.sh"),
+            Some("meter.sh"),
             None,
             None,
         )
@@ -1484,6 +1487,7 @@ mod tests {
         lf.save().unwrap();
         let lab = model::load(&path).unwrap();
         let p = lab.targets["t"].power.as_ref().unwrap();
+        assert_eq!(p.meter_cmd.as_deref(), Some("meter.sh"));
         assert_eq!(p.cycle_cmd.as_deref(), Some("cycle.sh"));
         assert_eq!(p.on_cmd.as_deref(), Some("on.sh"));
         assert_eq!(p.off_cmd.as_deref(), Some("off.sh"));
@@ -1495,9 +1499,9 @@ mod tests {
         let (_d, path) = tmp();
         let mut lf = LabFile::create(&path);
         lf.add_target("t", None, None).unwrap();
-        lf.set_power("t", Some("cycle.sh"), None, None, None, None, None)
+        lf.set_power("t", Some("cycle.sh"), None, None, None, None, None, None)
             .unwrap();
-        lf.set_power("t", None, Some("on.sh"), None, None, None, None)
+        lf.set_power("t", None, Some("on.sh"), None, None, None, None, None)
             .unwrap();
         lf.save().unwrap();
         let lab = model::load(&path).unwrap();
@@ -1827,7 +1831,7 @@ mod tests {
         let (_d, path) = tmp();
         let mut lf = LabFile::create(&path);
         lf.add_target("t", None, None).unwrap();
-        lf.set_power("t", None, None, None, None, Some("console"), None)
+        lf.set_power("t", None, None, None, None, None, Some("console"), None)
             .unwrap();
         let e = lf.save().unwrap_err();
         assert!(e.0.contains("power.serial_interface 'console'"), "{}", e.0);

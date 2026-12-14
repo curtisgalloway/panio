@@ -41,6 +41,7 @@ A Shelly advertises an mDNS name like `shellyplugusg4-<mac>.local`. Then:
 ```bash
 shellyplug -d 10.0.0.5 status     # device info + switch state and power
 shellyplug -d 10.0.0.5 state      # prints exactly "on" or "off"
+shellyplug -d 10.0.0.5 meter      # one JSON line: {"power_w":1.2,"voltage_v":123.1,...}
 shellyplug -d 10.0.0.5 on         # switch on, confirm by read-back
 shellyplug -d 10.0.0.5 off        # switch off, confirm by read-back
 shellyplug -d 10.0.0.5 cycle      # off → confirm → 3 s → on → confirm (--delay-ms to change)
@@ -59,10 +60,15 @@ shellyplug -d 10.0.0.5 cycle      # off → confirm → 3 s → on → confirm (
 ```
 shellyplug -d <host> status [id]          device info + switch state and power metering
 shellyplug -d <host> state  [id]          print exactly "on" or "off"
+shellyplug -d <host> meter  [id]          present draw as one JSON line (meter_cmd hook)
 shellyplug -d <host> on|off [id]          switch + read-back confirm
 shellyplug -d <host> cycle  [id]          off → confirm → delay → on → confirm  [--delay-ms 3000]
 shellyplug -d <host> doctor [id] [--json] read-only health check: reachable, auth, switch
 ```
+
+`meter` prints `{"power_w": 1.2}`, adding `"voltage_v"` and `"current_a"` when
+the device reports them (rounded to 3 decimals). A switch with no power
+metering exits non-zero with a "no power metering" message and prints nothing.
 
 `on`/`off`/`cycle` read `Switch.GetStatus` back and exit non-zero on a
 mismatch. A relay that ignores the off command aborts `cycle` before the hold.

@@ -36,6 +36,7 @@ Panio runs each hook with `sh -c <cmd>` (`cli/src/main.rs`,
 | `off_cmd` | `panio power off` | same |
 | `cycle_cmd` | `panio power-cycle` | same; the hook owns the *full* sequence (off, delay, on, confirm) — panio adds no timing of its own |
 | `state_cmd` | `panio power-state` | the **first whitespace-delimited token of stdout** must be `on` or `off` (case-insensitive); anything else, or a non-zero exit, is an error. Takes precedence over serial sense-line state when configured |
+| `meter_cmd` | `panio power-meter` | optional; whole channel, never per power level. Exit 0 and **one JSON object on the first line of stdout**: `{"power_w": 1.2, "voltage_v": 123.1, "current_a": 0.016}`. `power_w` is required and a finite number; `voltage_v` and `current_a` are optional; unknown keys and later lines are ignored. An off outlet is a valid 0 W reading. A non-zero exit or output outside this contract makes panio exit 101 (`helper_failed`); no `meter_cmd` exits 3. Must never switch anything |
 
 The environment the helper must tolerate:
 
@@ -63,7 +64,8 @@ The environment the helper must tolerate:
 - **One-shot, stateless, exclusive.** Open the device, act, exit. Concurrent
   invocations collide on an exclusive-open serial port, so keep long-lived
   modes (pairing windows, monitors) off the hook paths.
-- **stdout/stderr pass through**, except `state_cmd` stdout, which is parsed.
+- **stdout/stderr pass through**, except `state_cmd` and `meter_cmd` stdout,
+  which are parsed.
   On failure, print to stderr and exit non-zero.
 - **Secrets come from the `secret` crate, never a flag's value or the lab
   file.** A helper that needs a password or token `X` depends on
@@ -85,6 +87,7 @@ Mirror the existing helpers:
 <helper> -d <device> state <id>               # print exactly "on" or "off"
 <helper> -d <device> cycle <id> [--delay-ms 3000]   # off → confirm → delay → on → confirm
 <helper> -d <device> state                    # (optional) human-readable table of all ids
+<helper> -d <device> meter [id]               # (optional) present power draw as the meter_cmd JSON line
 ```
 
 - `-d/--device` is the transport (serial port path, IP, hub address); `<id>`
@@ -99,6 +102,13 @@ Mirror the existing helpers:
       reported as a successful cycle.
     - `state` maps only readings it understands; an unknown value is an error
       carrying the raw reading, never a guessed `off`.
+- **`meter` is optional**, for hardware that measures what it switches
+  (`kasaplug` and `shellyplug` have it). Print exactly the `meter_cmd` JSON
+  from section 1 on stdout, with absent optional fields omitted. When the
+  device has no metering, print a message to stderr, print nothing on stdout,
+  and exit non-zero; never print a made-up `0`. An outlet the device does not
+  have is the helper's usual out-of-range error, not a zero reading. A reading
+  must not change relay state.
 - `cycle` defaults to a 3000 ms off-hold, enough for PSU capacitors to drain.
 - Extra lifecycle commands are fine (`zigplug form` / `permit` / `list` /
   `remove`); keep them out of the hook strings.
