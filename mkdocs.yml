@@ -87,6 +87,7 @@ nav:
   - Standing up a control host: control-host.md
   - Exit status and errors: errors.md
   - Glossary: glossary.md
+  - Privacy policy: privacy.md
   - Developer docs:
       - Architecture: dev/architecture.md
       - Platform support: dev/platform-support.md
