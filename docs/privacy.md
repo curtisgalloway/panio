@@ -35,11 +35,24 @@ are never sent to an online service.
 
 ## Serial logs and other local data
 
-The serial daemon keeps a journal of what the target printed, in an
-owner-only file that holds at most five 1 MiB segments. The oldest segment is
-deleted as new output arrives. Panio also keeps small state files under
-`~/.local/share/panio`, and your lab file wherever you keep it. You can
-delete any of these at any time.
+Everything Panio writes is a file owned by the user who runs it. Panio has no
+system service or shared account of its own.
+
+- **Serial logs.** The serial daemon records what each target printed in
+  `/tmp/panio-<uid>/serialcap/<target>/capture/<interface>/serial.jsonl`
+  (on Windows, under your user's temp folder instead of `/tmp`). The
+  `panio-<uid>` folder is created owner-only (mode 0700), so other users on
+  the machine cannot read it. Each log keeps at most five 1 MiB
+  segments, and the oldest is deleted as new output arrives. Set
+  `PANIO_RUNTIME_BASE` to keep these files somewhere else.
+- **Daemon files.** The same `panio-<uid>` folder holds each daemon's
+  discovery file, lock and error log.
+- **State.** Small state files live under `~/.local/share/panio`.
+- **Your files.** Your lab file, and any screenshots or captures you ask for,
+  are written where you put them.
+
+You can delete any of these at any time. Stopping the daemons first
+(`panio daemons stop --all`) keeps them from being recreated right away.
 
 ## SSH
 
