@@ -1,0 +1,159 @@
+# Copyright 2026 The Panio Authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# What scripts/ci-privacy.py accepts as consistent with docs/privacy.md.
+#
+# Every entry here is a claim that a reviewer checked against the privacy
+# policy. Adding or widening one is a privacy decision: say so in the PR
+# description (AGENTS.md, "Follow the privacy policy"), and update
+# docs/privacy.md in the same PR when users would see a new kind of
+# connection. CI posts a warning on any PR that changes this file.
+
+# The page that lists what each helper stores and contacts. Each component's
+# `documented_as` text below must appear in it.
+privacy_guide = "docs/privacy-details.md"
+
+# ---------------------------------------------------------------------------
+# Components that open network connections or listen on a socket.
+#
+# One table per top-level directory. `network` lists every network library or
+# standard-library network API the checker found in that component; the check
+# fails when it finds one that is not listed here. `documented_as` is text that
+# must appear in docs/privacy.md, so a helper that gains a network path also
+# gains a line on the privacy page. `listen_all` permits binding every
+# interface (0.0.0.0 or ::) in shipped code; everything else listens on
+# loopback only.
+# ---------------------------------------------------------------------------
+
+[components.amt]
+network = ["cargo:ureq", "rust:std::net"]
+documented_as = "`amt`"
+purpose = "WS-Man over HTTP or TLS to the Intel AMT host the user names."
+
+[components.ch9329]
+network = ["cargo:axum", "cargo:ureq", "rust:std::net"]
+documented_as = "`ch9329`"
+purpose = "The hid daemon's API on 127.0.0.1, and the CLI's client for it."
+
+[components.cli]
+network = ["cargo:ureq", "rust:std::net"]
+documented_as = "`panio config sync`"
+purpose = "config sync's HTTPS download from the URL the user gives; clients for the local daemons on 127.0.0.1."
+
+[components.hdmicap]
+network = ["cargo:axum", "cargo:tokio-tungstenite", "cargo:ureq", "rust:std::net"]
+documented_as = "`hdmicap`"
+purpose = "The capture daemon and dashboard on 127.0.0.1, and its loopback proxy to the serial and hid daemons."
+
+[components.hidrig]
+network = ["cargo:axum", "cargo:ureq", "rust:std::net"]
+documented_as = "`hidrig`"
+purpose = "The hid daemon's API on 127.0.0.1, and the CLI's client for it."
+
+[components.jetkvm]
+network = [
+    "go:github.com/coder/websocket",
+    "go:github.com/pion/ice/v4",
+    "go:github.com/pion/webrtc/v4",
+    "go:net",
+    "go:net/http",
+]
+documented_as = "`jetkvm`"
+purpose = "WebRTC and HTTP to the JetKVM device the user names; its own API on 127.0.0.1. No ICE (STUN/TURN) servers are configured."
+
+[components.kasaplug]
+network = ["rust:std::net"]
+documented_as = "`kasaplug`"
+purpose = "The Kasa local protocol, over TCP to the plug the user names."
+
+[components.netbootd]
+network = ["cargo:pnet_datalink", "cargo:socket2", "rust:std::net"]
+documented_as = "`netbootd`"
+listen_all = true
+purpose = "DHCP, TFTP and HTTP servers for netbooting targets, pinned to the netboot interface the user chooses."
+
+[components.serialcap]
+network = ["cargo:axum", "cargo:ureq", "rust:std::net"]
+documented_as = "`serialcap`"
+purpose = "The serial daemon's API on 127.0.0.1, and the CLI's client for it."
+
+[components.shellyplug]
+network = ["cargo:ureq"]
+documented_as = "`shellyplug`"
+purpose = "The Shelly local HTTP API on the plug the user names."
+
+[components.switchport]
+network = ["cargo:snmp2", "cargo:ureq", "rust:std::net"]
+documented_as = "`switchport`"
+purpose = "SNMP or the switch's own web page, on the switch the user names."
+
+[components.zigplug]
+network = ["pypi:aiohttp", "python:stdlib-net"]
+documented_as = "`zigplug`"
+purpose = "The zigplug daemon's API on 127.0.0.1 (aiohttp server, urllib client); the radio itself is USB."
+
+# ---------------------------------------------------------------------------
+# URLs in shipped code whose host is public.
+#
+# Hosts that cannot reach the internet pass without an entry: names with no
+# dot, loopback, private and link-local ranges, the RFC 5737 and RFC 3849
+# documentation ranges, panio's own netboot subnet, example.com/.net/.org,
+# and the reserved suffixes .example, .test, .invalid, .localhost, .local,
+# .lan, .internal and .home.arpa. Lines that are only a comment are not
+# scanned.
+#
+# An entry allows one host in the files matching `paths` (fnmatch globs from
+# the repository root). Say why the code never connects to it, or why the
+# connection is one docs/privacy.md describes.
+# ---------------------------------------------------------------------------
+
+[[urls]]
+host = "schemas.xmlsoap.org"
+paths = ["amt/src/*.rs"]
+reason = "XML namespace URIs in WS-Man messages. Identifiers, never fetched."
+
+[[urls]]
+host = "schemas.dmtf.org"
+paths = ["amt/src/*.rs"]
+reason = "XML namespace URIs in WS-Man messages. Identifiers, never fetched."
+
+[[urls]]
+host = "www.w3.org"
+paths = ["amt/src/*.rs"]
+reason = "SOAP envelope namespace URI. An identifier, never fetched."
+
+[[urls]]
+host = "intel.com"
+paths = ["amt/src/*.rs"]
+reason = "Intel IPS schema namespace URI. An identifier, never fetched."
+
+[[urls]]
+host = "panio.dev"
+paths = ["ch9329/src/*.rs"]
+reason = "A documentation link printed in an error message. Panio never fetches it."
+
+[[urls]]
+host = "docs.astral.sh"
+paths = ["cli/src/setup.rs"]
+reason = "An install hint printed when uv is missing. Panio never fetches it."
+
+[[urls]]
+host = "go.dev"
+paths = ["cli/src/setup.rs"]
+reason = "An install hint printed when Go is missing. Panio never fetches it."
+
+[[urls]]
+host = "rustup.rs"
+paths = ["cli/src/setup.rs"]
+reason = "An install hint printed when cargo is missing. Panio never fetches it."

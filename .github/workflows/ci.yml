@@ -45,7 +45,8 @@ jobs:
     #
     # ALWAYS-RUN jobs, which never skip and never strip: coverage,
     # actions-pinned, release-guards, profile-pins (RELEASE-TRAIN.md pins hash
-    # AGENTS.md and other docs), shellcheck, evals-check. Every other job is
+    # AGENTS.md and other docs), shellcheck, evals-check, privacy (reads
+    # docs/privacy.md and scans docs for trackers). Every other job is
     # skippable and, as its first step after checkout, deletes every doc-only
     # file from its checkout on every run. A build that comes to depend on a
     # doc file therefore fails on the PR that adds the dependency.
@@ -99,6 +100,26 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Evaluate release.yml publishing guards
         run: python3 scripts/ci-release-guards.py
+
+  privacy:
+    # docs/privacy.md promises no telemetry and network traffic only to places
+    # the user chose. This fails a PR that adds a telemetry or self-update
+    # package, a tracking host, an unlisted network library, a public URL in
+    # shipped code, or a wildcard listener; scripts/privacy-allowlist.toml is
+    # what has been reviewed against the policy. A PR that edits the allowlist
+    # gets a warning so the reviewer looks. Rules: AGENTS.md, "Follow the
+    # privacy policy". Its tests run with the other script guards in
+    # profile-pins.
+    name: privacy (no telemetry, only user-chosen hosts)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Check the tree against docs/privacy.md
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 scripts/ci-privacy.py
 
   profile-pins:
     # The release-train profile states facts derived from other files; its

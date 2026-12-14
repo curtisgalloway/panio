@@ -40,6 +40,7 @@ ALWAYS_RUN = {
     "profile-pins",
     "shellcheck",
     "evals-check",
+    "privacy",
 }
 GATE_IF = "${{ !cancelled() && needs.changes.outputs.code != 'false' }}"
 STRIP_NAME = "Strip doc-only files (enforces the doc-only skip invariant)"
