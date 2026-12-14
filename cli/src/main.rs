@@ -33,6 +33,7 @@ mod labsync;
 mod lease;
 mod lease_cmd;
 mod mcp;
+mod meter;
 mod model;
 mod netboot;
 mod netif;
@@ -232,6 +233,21 @@ enum Command {
         #[arg(long, value_name = "NAME")]
         level: Option<String>,
     },
+    /// Show the target's present power draw (via meter_cmd).
+    ///
+    /// Runs the power channel's meter_cmd, which prints one JSON line
+    /// `{"power_w": 1.2, "voltage_v": 123.1, "current_a": 0.016}`; only
+    /// power_w is required. A switched-off outlet reads 0 W. Reading never
+    /// switches anything. Exits 3 when the channel has no meter_cmd and 101
+    /// when the hook fails or prints something else.
+    PowerMeter {
+        #[command(flatten)]
+        target: TargetArg,
+        /// Print one JSON line {"target", "power_w"} plus "voltage_v" and
+        /// "current_a" when the meter reports them.
+        #[arg(long)]
+        json: bool,
+    },
     /// Check required configuration and probe channels against reality over SSH.
     ///
     /// One line per channel: target, channel, @host, status, detail. A power,
@@ -283,8 +299,8 @@ enum Command {
     /// Speaks newline-delimited JSON-RPC on stdin/stdout until stdin closes;
     /// configure it in the harness as a stdio server whose command is
     /// `panio mcp`. Tools: target_list, video_shot, video_read, serial_status, serial_evidence, serial_wait, serial_log,
-    /// serial_send, hid_send, action_list, action_run, power_state, power_on,
-    /// power_off, power_cycle.
+    /// serial_send, hid_send, action_list, action_run, power_state, power_meter,
+    /// power_on, power_off, power_cycle.
     /// Each tool runs the
     /// matching panio command, so remote targets dispatch over SSH as usual.
     Mcp,
@@ -1072,7 +1088,7 @@ enum PowerCmd {
         target: String,
         /// Set the hooks of this named power level (e.g. `hard`) rather than
         /// the default ones.
-        #[arg(long, value_name = "NAME", conflicts_with_all = ["serial_interface", "host"])]
+        #[arg(long, value_name = "NAME", conflicts_with_all = ["serial_interface", "host", "meter_cmd"])]
         level: Option<String>,
         /// Shell command to power-cycle the target.
         #[arg(long)]
@@ -1086,6 +1102,10 @@ enum PowerCmd {
         /// Shell command to query power state (stdout must begin with 'on' or 'off').
         #[arg(long)]
         state_cmd: Option<String>,
+        /// Shell command that prints the target's present power draw as one
+        /// JSON line ({"power_w": 1.2}). Whole channel; not with --level.
+        #[arg(long)]
+        meter_cmd: Option<String>,
         /// Serial interface whose sense line reports power state when the
         /// default level has no state_cmd. Whole channel; not with --level.
         #[arg(long)]
@@ -1770,7 +1790,9 @@ fn lease_scope(cmd: &Command) -> (lease::Access, LeaseScope<'_>) {
         Command::Console { target, .. } | Command::PowerCycle { target, .. } => {
             (Mutating, a(target))
         }
-        Command::PowerState { target, .. } => (Read, a(target)),
+        Command::PowerState { target, .. } | Command::PowerMeter { target, .. } => {
+            (Read, a(target))
+        }
         Command::Doctor { target, .. } => (
             Read,
             target
@@ -1883,6 +1905,7 @@ fn run(cli: Cli) -> Result<()> {
         Command::PowerState { target, level } => {
             cmd_power_state(lab_flag, target.name(), level.as_deref())
         }
+        Command::PowerMeter { target, json } => cmd_power_meter(lab_flag, target.name(), json),
         Command::Doctor { target, host } => {
             cmd_doctor(lab_flag, target.as_deref(), host.as_deref())
         }
@@ -4997,6 +5020,66 @@ fn read_state_cmd_locked(lock: &actions::HookLock, cmd: &str, target: &str) -> R
     }
 }
 
+/// Run a power channel's `meter_cmd` and read its JSON line (see `meter.rs`).
+/// A failing command is `hook_failed`; stdout outside the contract is
+/// `helper_failed` (exit 101), quoting what came back. The reading never
+/// switches anything, so no mutation marker rides along.
+fn read_meter_cmd(cmd: &str, target: &str) -> Result<meter::MeterReading> {
+    let lock = actions::hook_lock(target, actions::LOCK_WAIT)?;
+    let (k, v) = lock.env();
+    let out = platform::shell_command(cmd)
+        .env("PATH", daemons::hook_path())
+        .envs(hook_envs(cmd))
+        .env(k, v)
+        .env_remove(power::MUTATION_ENV)
+        .output()?;
+    if !out.status.success() {
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        return Err(error::hook_failed(
+            out.status,
+            format!(
+                "meter_cmd '{cmd}' exited with code {} — stdout: {stdout} stderr: {stderr}",
+                error::shell_code(out.status)
+            ),
+        )
+        .target(target)
+        .channel("power")
+        .into());
+    }
+    forward_state_hook_stderr(&mut std::io::stderr().lock(), &out.stderr);
+    meter::parse_meter_output(&String::from_utf8_lossy(&out.stdout)).map_err(|msg| {
+        error::PanioError::new(error::Kind::HelperFailed, msg)
+            .target(target)
+            .channel("power")
+            .into()
+    })
+}
+
+fn cmd_power_meter(lab_flag: Option<&str>, target: Option<&str>, json: bool) -> Result<()> {
+    let lab = load_for_read(lab_flag)?;
+    let target = resolve_single_target(&lab, target)?;
+    if let Some(code) = dispatch::maybe_dispatch(
+        &lab,
+        &target,
+        model::ChannelKind::Power,
+        None,
+        dispatch::Mode::Reexec,
+    )? {
+        std::process::exit(code);
+    }
+    let cmd = local_power(&lab, &target)?
+        .meter_cmd
+        .ok_or_else(|| missing_power_hook(&target, None, "meter_cmd", "meter-cmd"))?;
+    let reading = read_meter_cmd(&cmd, &target)?;
+    if json {
+        println!("{}", meter::json_line(&target, &reading));
+    } else {
+        println!("{}", meter::human_line(&reading));
+    }
+    Ok(())
+}
+
 /// How often `power-cycle` re-reads `state_cmd` while waiting for power to
 /// come back, and how long it waits in all.
 const POWER_CYCLE_POLL: std::time::Duration = std::time::Duration::from_millis(500);
@@ -6503,6 +6586,7 @@ fn power_cmd(lab_flag: Option<&str>, cmd: PowerCmd) -> Result<()> {
             on_cmd,
             off_cmd,
             state_cmd,
+            meter_cmd,
             serial_interface,
             host,
             doctor,
@@ -6514,6 +6598,7 @@ fn power_cmd(lab_flag: Option<&str>, cmd: PowerCmd) -> Result<()> {
                     on_cmd.as_deref(),
                     off_cmd.as_deref(),
                     state_cmd.as_deref(),
+                    meter_cmd.as_deref(),
                     serial_interface.as_deref(),
                     host.as_deref(),
                 )?;
@@ -7814,6 +7899,7 @@ device = "/dev/video-nuc"
             ("netif mode off t", Mutating),
             ("netif down-hard t", Mutating),
             ("power-state t", Read),
+            ("power-meter t", Read),
             ("power on t", Mutating),
             ("power off t", Mutating),
             ("power-cycle t", Mutating),

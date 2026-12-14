@@ -44,6 +44,7 @@ kasaplug -d 192.0.2.10 status     # device info + outlet state and power
 kasaplug -d 192.0.2.10 state      # prints exactly "on" or "off"
 kasaplug -d 192.0.2.10 on         # switch on, confirm by read-back
 kasaplug -d 192.0.2.10 off        # switch off, confirm by read-back
+kasaplug -d 192.0.2.10 meter      # {"current_a":0.05,"power_w":3.095,"voltage_v":120.716}
 kasaplug -d 192.0.2.10 cycle      # off → confirm → 3 s → on → confirm (--delay-ms to change)
 ```
 
@@ -63,6 +64,7 @@ kasaplug -d <host> status [id]          device info + outlet state and power met
 kasaplug -d <host> state  [id]          print exactly "on" or "off"
 kasaplug -d <host> on|off [id]          switch + read-back confirm
 kasaplug -d <host> cycle  [id]          off → confirm → delay → on → confirm  [--delay-ms 3000]
+kasaplug -d <host> meter  [id]          one JSON line: {"power_w","voltage_v","current_a"}
 kasaplug -d <host> doctor [id] [--json] read-only health check: reachable, auth, switch
 ```
 
