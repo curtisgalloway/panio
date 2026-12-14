@@ -94,8 +94,8 @@ between your computers. Panio does not store or copy your SSH keys.
 
 ## Passwords and tokens
 
-Some helpers need a device password or API token, for example for Intel AMT
-or Home Assistant. Panio reads it from an environment variable, a file, or a
+Some helpers need a device password or API token, for example an Intel AMT password or the
+token for `panio config sync`. Panio reads it from an environment variable, a file, or a
 command you choose (such as a password manager), and only when it is needed.
 The secret never goes in the lab file or on the command line, and Panio sends
 it only to the device it belongs to. Some local daemons also use a random
