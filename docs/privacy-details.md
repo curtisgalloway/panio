@@ -43,11 +43,11 @@ connects over SSH to the hosts in your lab file (see [SSH](#ssh)).
 **Lab file sync.** `panio config sync` downloads your lab file from the git
 repository or HTTPS URL you give it, with an optional access token.
 
-**Setup.** `panio setup` installs some optional parts from the Python Package
-Index (PyPI): the RapidOCR engine, when your lab file asks for GUI OCR on
-Linux, and the `zigplug` helper. The OCR model files come inside that
-download, so OCR itself never goes online. Run from a source checkout,
-`panio setup` also builds the helpers, so Cargo downloads Rust dependencies
+**Setup.** `panio setup` installs the RapidOCR engine from the Python Package
+Index (PyPI) when your lab file asks for GUI OCR on Linux. The OCR model
+files come inside that download, so OCR itself never goes online. Run from a
+source checkout, `panio setup` also builds the helpers: uv downloads the
+`zigplug` helper's dependencies from PyPI, Cargo downloads Rust dependencies
 from crates.io and Go downloads the `jetkvm` helper's modules through your Go
 module proxy (by default proxy.golang.org). A packaged install (winget,
 Homebrew, apt) skips those builds.
