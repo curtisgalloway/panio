@@ -5,6 +5,8 @@ SPDX-License-Identifier: Apache-2.0
 
 # Privacy policy
 
+_Last updated: December 14, 2026_
+
 Panio is open-source software that you run on your own computers. This
 policy covers Panio and every helper program that ships with it.
 
@@ -47,6 +49,9 @@ files.
 
 ## Changes and contact
 
-If this policy changes, the new version will be published on this page.
+If this policy changes, the new version will be published on this page with
+a new date, and material changes will be noted in the release notes. Past
+versions are in this page's
+[git history](https://github.com/curtisgalloway/panio/commits/main/docs/privacy.md).
 Questions: open an issue at
 <https://github.com/curtisgalloway/panio/issues>.
