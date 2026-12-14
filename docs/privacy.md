@@ -43,7 +43,8 @@ system service or shared account of its own.
   (on Windows, under your user's temp folder instead of `/tmp`). The
   `panio-<uid>` folder is created owner-only (mode 0700), so other users on
   the machine cannot read it. Each log keeps at most five 1 MiB
-  segments, and the oldest is deleted as new output arrives. Set
+  segments, and the oldest is deleted as new output arrives. Most systems
+  also clear `/tmp` when the machine restarts. Set
   `PANIO_RUNTIME_BASE` to keep these files somewhere else.
 - **Daemon files.** The same `panio-<uid>` folder holds each daemon's
   discovery file, lock and error log.
