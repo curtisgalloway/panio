@@ -23,7 +23,7 @@ the next release on that line; older releases are not patched.
 
 | Version | Supported |
 |---|---|
-| Latest release (currently 0.16.x) | Yes |
+| Latest release (currently 0.17.x) | Yes |
 | Anything older | No: upgrade to the latest release |
 | Unreleased `main` | Best effort |
 

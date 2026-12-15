@@ -60,12 +60,13 @@ plugin root (#303) adds entries to the S2/S3 lists.
 ## Channels
 
 Only the channels this repo ships. There is no crates.io or PyPI publish; the
-from-source path is the `source` arm. winget is not an arm: `WINGET_TOKEN`
-exists (2026-10-19), but the release job skips with a notice until the
-hand-submitted first version (`CurtisGalloway.Panio`) is merged into
-`microsoft/winget-pkgs`; after that it opens an update PR there on each tag.
-v0.12.0 predates the skip and is not on winget: once the package exists,
-`gh run rerun <that release run> --failed` publishes it.
+from-source path is the `source` arm. winget is not an arm: the hand-submitted
+first version (`CurtisGalloway.Panio` 0.11.0, microsoft/winget-pkgs#455616)
+merged on 2026-12-14, so on each non-prerelease tag release.yml's `winget` job
+(with `WINGET_TOKEN`, set since 2026-10-19) opens an update PR in
+`microsoft/winget-pkgs`, which a moderator merges. Releases between 0.11.0 and
+the first one after the merge were never published to winget; nothing
+backfills them.
 
 The arms run in parallel and the release worktree is their **source only**.
 Each arm stages into its own scratch directory outside the worktree — export
@@ -171,7 +172,7 @@ feeds needs re-reading before `--update` re-pins it.
 | path | blob | feeds |
 |---|---|---|
 | `.github/workflows/release.yml` | 14718ebfd2b6 | Channels (every arm's build and staging), Publish |
-| `.github/workflows/docs.yml` | 68d4d2263897 | Publish: re-verify apt |
+| `.github/workflows/docs.yml` | 84432c77a36e | Publish: re-verify apt |
 | `packaging/nfpm.yaml` | 3c8d9bd416f2 | Channels: deb |
 | `packaging/scripts/build-apt-repo.sh` | 27379213bcea | Channels: deb, install like a user |
 | `Makefile` | d1642260ba48 | Project: helpers; Channels: source |
@@ -180,5 +181,5 @@ feeds needs re-reading before `--update` re-pins it.
 | `cli/src/daemons.rs` | d316c8352912 | Smoke contract S3 |
 | `scripts/ci-coverage-check.sh` | bfb5f20bafc3 | Project: helpers |
 | `scripts/sync-windows.sh` | 8e01e028c030 | Channels: windows |
-| `README.md` | 965e8a200cbe | Channels: source; Publish: re-verify apt |
+| `README.md` | d8df90ed0456 | Channels: source; Publish: re-verify apt |
 | `AGENTS.md` | 0447f2b6bc33 | Project: bump rules, tag format; Publish |
