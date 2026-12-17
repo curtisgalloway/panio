@@ -67,6 +67,64 @@ Some older material violates this rule (private-range addresses and internal
 names, no credentials). It is cleaned up opportunistically; it is not precedent,
 and you should not launch an unrequested scrub.
 
+## Follow the privacy policy
+
+Panio publishes a promise to its users in two pages:
+
+- [docs/privacy.md](docs/privacy.md), the **privacy policy**: general and
+  durable. No data collection, no telemetry, network use only when a command
+  needs it and only to what the user configures or names, files stay on the
+  user's computers. Changing it changes the promise; only the maintainer does
+  that.
+- [docs/privacy-details.md](docs/privacy-details.md), the **privacy details**
+  for the current release: what each helper connects to and where Panio
+  stores files.
+
+Every change, in every helper, must keep the policy true. In practice:
+
+- **No telemetry of any kind.** No analytics, usage statistics, crash
+  reporting, "phone home", license checks, or update checks, not even opt-in,
+  and no library that does any of these, directly or as a transitive
+  dependency.
+- **Connect only where the user pointed.** A host, URL, port or device comes
+  from the lab file, a flag, or an environment variable. Never hardcode a
+  public host, a default cloud endpoint, a public STUN/TURN server, or a
+  fallback service. A documentation link printed in a message is fine; code
+  never fetches it.
+- **No vendor clouds.** A helper talks to the device's local API. If a device
+  can only be driven through a vendor cloud or account, Panio does not
+  support it.
+- **Listen on loopback.** Daemons and the dashboard bind `127.0.0.1`. Only
+  `netbootd`, which must answer targets on the netboot link, binds more.
+- **Keep files local and owner-only.** Write under the paths in
+  [Runtime paths](#runtime-paths) or where the user asked, never to a shared
+  location, and never upload a log, capture or screenshot anywhere.
+- **Secrets go only to their device.** Read them through the `secret` crate
+  (or the Go and Python helpers' equivalents), never log or print them, and never write them to the lab file.
+
+**Update the privacy details in the same PR** when a helper starts or stops
+connecting to something, gains a helper, or changes what it stores or where.
+If a change would make the policy itself untrue, stop and ask the maintainer
+instead of editing `docs/privacy.md`.
+
+**CI enforces the checkable part.** `scripts/ci-privacy.py` (the `privacy`
+job) fails the build when a lockfile gains a telemetry, analytics or
+self-update package; a file names an analytics or tracking host; a component
+uses a network library or standard-library network API that
+`scripts/privacy-allowlist.toml` does not list for it; a listed component is
+missing from the privacy details page; shipped code has a URL or STUN/TURN
+server whose host is public; or a component other than `netbootd` binds every
+interface. Run it before pushing: `python3 scripts/ci-privacy.py`.
+
+**The allowlist is a privacy decision, not a lint suppression.** When the
+check fails, first change the code to take the address from configuration.
+Add or widen an allowlist entry only when the connection really goes where the
+user chose, or the URL is never fetched (an XML namespace, a printed link),
+and then: write the reason in the entry, update the privacy details, and
+describe the change in a **Privacy** paragraph of the PR description. CI
+posts a warning on every PR that edits the allowlist so the reviewer sees it.
+Never weaken the checker to get a green build.
+
 ## Before opening a PR
 
 **Hard gate: do not open the PR until all documentation *and* usage help
@@ -94,6 +152,10 @@ reflect the change.** Stale docs/help make the PR incomplete; fix them in the
    Also check the diff for private infrastructure per
    [Never commit private infrastructure](#never-commit-private-infrastructure);
    read casts and screenshots, don't just grep.
+
+   Check it against [Follow the privacy policy](#follow-the-privacy-policy)
+   too: a new connection, helper, or stored file means updating
+   `docs/privacy-details.md`, and `python3 scripts/ci-privacy.py` must pass.
 
 2. **Update the CLI usage help.** Every new or changed command, subcommand,
    flag, or argument needs an accurate clap doc comment (`///`). Verify the
@@ -427,6 +489,8 @@ host-singleton daemons (zigplug/cambrionix/netbootd) are one per host, in
 
 - **No hardcoded network addresses, URLs, or hostnames.** Site-specific values
   go in config files under `~/.config/panio/`, populated via setup commands.
+  The privacy check (`scripts/ci-privacy.py`) fails on public hosts in shipped
+  code; see [Follow the privacy policy](#follow-the-privacy-policy).
   Error messages must be generic. The same applies to docs, fixtures, and
   captured output; see
   [Never commit private infrastructure](#never-commit-private-infrastructure).

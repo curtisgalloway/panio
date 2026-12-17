@@ -18,6 +18,7 @@
 //! HTTP RPC call to the device and exits. Hook-facing subcommands follow the
 //! panio helper conventions (docs/dev/adding-power-helpers.md):
 //!   state <id>    prints exactly `on` or `off`
+//!   meter <id>    prints the present draw as one JSON line (hook: meter_cmd)
 //!   on/off <id>   switch + read-back confirm
 //!   cycle <id>    off → confirm → delay → on → confirm
 //!   doctor --json read-only health report for `panio doctor`
@@ -30,7 +31,7 @@ use std::time::Duration;
 use anyhow::{anyhow, bail, Result};
 use clap::{Parser, Subcommand};
 
-use rpc::Client;
+use rpc::{Client, SwitchStatus};
 
 /// Settle time between commanding the relay and reading state back. The relay
 /// switches synchronously, but a brief pause lets the metering subsystem catch
@@ -59,6 +60,7 @@ MENTAL MODEL
 TYPICAL USE
   shellyplug -d 10.0.0.5 status        device info + switch state and power
   shellyplug -d 10.0.0.5 state         prints exactly `on` or `off`
+  shellyplug -d 10.0.0.5 meter [id]    present draw as one JSON line
   shellyplug -d 10.0.0.5 on|off [id]
   shellyplug -d 10.0.0.5 cycle [id] [--delay-ms 3000]
   shellyplug -d 10.0.0.5 doctor [id] [--json]   read-only health check
@@ -80,6 +82,17 @@ struct Cli {
 enum Cmd {
     /// Print exactly `on` or `off` for a switch (hook: state_cmd).
     State {
+        /// Switch component id (default 0).
+        #[arg(default_value_t = 0)]
+        id: u32,
+    },
+    /// Print the switch's present power draw as one JSON line (hook: meter_cmd).
+    ///
+    /// Prints `{"power_w": 1.2}`, with `"voltage_v"` and `"current_a"` added
+    /// when the device reports them; values are rounded to 3 decimals. A
+    /// switch with no power metering exits non-zero with a message and prints
+    /// nothing.
+    Meter {
         /// Switch component id (default 0).
         #[arg(default_value_t = 0)]
         id: u32,
@@ -145,6 +158,7 @@ fn main() -> Result<()> {
     let client = Client::new(device);
     match cli.cmd {
         Cmd::State { id } => cmd_state(&client, id),
+        Cmd::Meter { id } => cmd_meter(&client, id),
         Cmd::On { id } => cmd_switch(&client, id, true),
         Cmd::Off { id } => cmd_switch(&client, id, false),
         Cmd::Cycle { id, delay_ms } => cmd_cycle(&client, id, delay_ms),
@@ -302,6 +316,34 @@ impl Switch for Client {
 fn cmd_state(client: &Client, id: u32) -> Result<()> {
     let st = client.switch_status(id)?;
     println!("{}", onoff(st.output));
+    Ok(())
+}
+
+/// Round to 3 decimals, the precision of the meter contract.
+fn round3(x: f64) -> f64 {
+    (x * 1000.0).round() / 1000.0
+}
+
+/// The meter contract's JSON object for a switch status: `power_w` always,
+/// `voltage_v` and `current_a` only when the device reports them. A switch
+/// without `apower` has no power metering and is an error.
+fn meter_json(st: &SwitchStatus) -> Result<serde_json::Value> {
+    let power = st
+        .apower
+        .ok_or_else(|| anyhow!("this switch has no power metering"))?;
+    let mut out = serde_json::json!({ "power_w": round3(power) });
+    if let Some(v) = st.voltage {
+        out["voltage_v"] = round3(v).into();
+    }
+    if let Some(a) = st.current {
+        out["current_a"] = round3(a).into();
+    }
+    Ok(out)
+}
+
+fn cmd_meter(client: &Client, id: u32) -> Result<()> {
+    let st = client.switch_status(id)?;
+    println!("{}", meter_json(&st)?);
     Ok(())
 }
 
@@ -516,6 +558,45 @@ mod tests {
             }
         });
         (addr.to_string(), seen)
+    }
+
+    #[test]
+    fn meter_json_reports_what_the_device_has() {
+        let full: rpc::SwitchStatus = serde_json::from_str(
+            r#"{"output":true,"apower":1.23456,"voltage":123.1004,"current":0.0161}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            meter_json(&full).unwrap().to_string(),
+            r#"{"current_a":0.016,"power_w":1.235,"voltage_v":123.1}"#
+        );
+        let bare: rpc::SwitchStatus =
+            serde_json::from_str(r#"{"output":true,"apower":12.0}"#).unwrap();
+        assert_eq!(
+            meter_json(&bare).unwrap().to_string(),
+            r#"{"power_w":12.0}"#
+        );
+    }
+
+    #[test]
+    fn meter_json_refuses_a_switch_without_power_metering() {
+        let none: rpc::SwitchStatus = serde_json::from_str(r#"{"output":true}"#).unwrap();
+        let err = meter_json(&none).unwrap_err().to_string();
+        assert!(err.contains("no power metering"), "{err}");
+    }
+
+    #[test]
+    fn meter_reads_the_selected_switch_over_rpc() {
+        let (addr, seen) = stub(&[(
+            "Switch.GetStatus?id=2",
+            200,
+            r#"{"id":2,"output":true,"apower":5.5}"#,
+        )]);
+        cmd_meter(&Client::new(&addr), 2).unwrap();
+        assert_eq!(*seen.lock().unwrap(), ["Switch.GetStatus?id=2"]);
+        let (addr, _) = stub(&[("Switch.GetStatus?id=0", 200, r#"{"id":0,"output":true}"#)]);
+        let err = cmd_meter(&Client::new(&addr), 0).unwrap_err().to_string();
+        assert!(err.contains("no power metering"), "{err}");
     }
 
     #[test]

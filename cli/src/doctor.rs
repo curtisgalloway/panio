@@ -965,7 +965,7 @@ fn helper_doctor_commands(
     };
     match ch.kind {
         ChannelKind::Power if field(ch, "doctor").is_some() => {
-            for key in ["cycle_cmd", "on_cmd", "off_cmd", "state_cmd"] {
+            for key in ["cycle_cmd", "on_cmd", "off_cmd", "state_cmd", "meter_cmd"] {
                 if let Some(cmd) = field(ch, key) {
                     push("default".to_string(), key, doctor_command_for_hook(cmd));
                 }
@@ -1174,12 +1174,14 @@ fn check_channel(lab: &Lab, ch: &ResolvedChannel, rt: &ResolvedTarget) -> (Statu
                     );
                 }
             }
-            // Probe all four hook fields; report the first missing program.
+            // Probe every hook field (meter_cmd included: its program is
+            // looked up, the reading is never run); report the first missing
+            // program.
             // Bare names resolve like the hooks themselves do: libexec first,
             // then PATH (see daemons::hook_path()). A hook may be prefixed
             // with `VAR=value` credential assignments (docs/power.md
             // "Credentials"); the program to probe is the token after them.
-            let hook_keys = ["cycle_cmd", "on_cmd", "off_cmd", "state_cmd"];
+            let hook_keys = ["cycle_cmd", "on_cmd", "off_cmd", "state_cmd", "meter_cmd"];
             let mut configured: Vec<&str> = Vec::new();
             for key in hook_keys {
                 if let Some(cmd) = field(ch, key) {

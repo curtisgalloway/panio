@@ -601,6 +601,53 @@ fn power_cycle_waits_for_state_cmd_to_report_on() {
     assert_eq!(std::fs::read_to_string(&count).unwrap().trim(), "3");
 }
 
+/// `power-meter` prints the hook's first JSON line, humanly or with
+/// `--json`; a target without `meter_cmd` is `not_configured` (3); a failing
+/// hook, or output outside the contract, is `helper_failed` (101).
+#[cfg(unix)]
+#[test]
+fn power_meter_reads_the_hook_and_maps_failures_to_exit_codes() {
+    let lab_with = |meter: Option<&str>| match meter {
+        Some(cmd) => format!("[targets.t.power]\nmeter_cmd = {cmd:?}\n"),
+        None => "[targets.t.power]\non_cmd = \"true\"\n".to_string(),
+    };
+    let good = "echo '{\"power_w\": 1.2, \"voltage_v\": 123.1}'";
+    let dir = scratch("power_meter_ok", &lab_with(Some(good)));
+    let out = panio(&dir, false, &["power-meter", "t"]);
+    assert_eq!(out.status.code(), Some(0), "{out:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        "Power 1.2 W  (123.1 V)\n"
+    );
+    let out = panio(&dir, false, &["power-meter", "t", "--json"]);
+    assert_eq!(out.status.code(), Some(0), "{out:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        "{\"power_w\":1.2,\"target\":\"t\",\"voltage_v\":123.1}\n"
+    );
+
+    let dir = scratch("power_meter_unset", &lab_with(None));
+    let out = panio(&dir, true, &["power-meter", "t"]);
+    assert_eq!(out.status.code(), Some(3), "{out:?}");
+    let error = error_object(&out);
+    assert_eq!(error["kind"], "not_configured");
+    assert_eq!(error["channel"], "power");
+    assert!(
+        error["message"].as_str().unwrap().contains("--meter-cmd"),
+        "{error}"
+    );
+
+    for (name, hook) in [("junk", "echo on"), ("fails", "false"), ("empty", "true")] {
+        let dir = scratch(&format!("power_meter_{name}"), &lab_with(Some(hook)));
+        let out = panio(&dir, true, &["power-meter", "t"]);
+        assert_eq!(out.status.code(), Some(101), "{name}: {out:?}");
+        let error = error_object(&out);
+        assert_eq!(error["kind"], "helper_failed", "{name}");
+        assert_eq!(error["target"], "t", "{name}");
+        assert_eq!(error["channel"], "power", "{name}");
+    }
+}
+
 /// Without a `state_cmd`, panio cannot confirm the cycle, and says so
 /// instead of claiming it is complete.
 #[test]

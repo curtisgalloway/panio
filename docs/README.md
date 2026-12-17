@@ -49,7 +49,7 @@ running, 101 hook failed, …); `--json-errors` adds a one-line JSON object. See
 | [Netboot](netboot.md) | `panio netboot` | DHCP + TFTP + HTTP over a direct USB-Ethernet link (`netbootd`), incl. UEFI PXE / HTTP Boot. |
 | [Link mode](netif.md) | `panio netif` | Switch the link between `netboot`, `link`, `ffx`-over-IPv6 (host `fe80::1`), and `off`; `down-hard` adds WoL off + admin-down, which many USB adapters ignore. |
 | [Serial](serial.md) | `panio serial` | `serialcap` daemon (JSONL log, immutable raw evidence, bounded fresh wait/follow, locked request/response transactions, health snapshots and WebSocket terminal) and interactive `tio`. |
-| [Power](power.md) | `panio power on/off`, `power-cycle`, `power-state`, `serial dtr/reset` | DTR power button (J2) and shell-command hooks; helpers `cambrionix`, `dsdrelay`, `zigplug`, `shellyplug`, `kasaplug`, `amt`, `dsdble` (wireless fallback, no read-back), `phidget` (VINT relays, no read-back). |
+| [Power](power.md) | `panio power on/off`, `power-cycle`, `power-state`, `power-meter`, `serial dtr/reset` | DTR power button (J2) and shell-command hooks, plus `meter_cmd` for a present-draw reading (`kasaplug`, `shellyplug`); helpers `cambrionix`, `dsdrelay`, `zigplug`, `shellyplug`, `kasaplug`, `amt`, `dsdble` (wireless fallback, no read-back), `phidget` (VINT relays, no read-back). |
 | [Named actions](actions.md) | `panio action` | Reset lines, boot straps, recovery modes: named hook commands per target, with an optional power-state precondition. |
 | [Video](video.md) | `panio video` | `hdmicap` HDMI capture, or a network RFB source (JetKVM); on-device OCR. |
 | [Dashboard](dashboard.md) | `panio console` | Combined video + serial web UI. |
@@ -130,6 +130,7 @@ They are **not** kept current and not published.
 ## Elsewhere in the repo
 
 - **Agent skills** in [`skills/`](https://github.com/curtisgalloway/panio/tree/main/skills): `panio` (driving a target), `kvm-puppeting` (GUI puppeting), `control-host` (building a control host), `managed-switch` (setting up a managed switch for link control). `panio skill` lists them; `panio skill <name>` prints one's `SKILL.md`.
+- [`CONTRIBUTING.md`](https://github.com/curtisgalloway/panio/blob/main/CONTRIBUTING.md): where to start as a contributor, and the privacy rules every change must follow.
 - [`AGENTS.md`](https://github.com/curtisgalloway/panio/blob/main/AGENTS.md): rules for contributors (privacy, PR checklist, releases, source constraints, adding a subsystem), plus per-component `AGENTS.md` files for internals.
 - [`hidrig/README.md`](https://github.com/curtisgalloway/panio/blob/main/hidrig/README.md): HID injector CLI and daemon; board and firmware are in [`paniolo-hardware`](https://github.com/curtisgalloway/paniolo-hardware) (`hidrig-kb2040/`).
 - [`docs/provenance/`](https://github.com/curtisgalloway/panio/tree/main/docs/provenance): the pinned source files read for each clean-room spec, for verifiers.

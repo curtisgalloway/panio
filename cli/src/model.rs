@@ -305,6 +305,10 @@ pub struct PowerChannel {
     pub on_cmd: Option<String>,
     pub off_cmd: Option<String>,
     pub state_cmd: Option<String>,
+    /// Prints the target's present power draw as one JSON line
+    /// (`{"power_w": 1.2}`, see `meter.rs`). Whole channel: named levels have
+    /// no meter, since one outlet feeds the target whatever level switched it.
+    pub meter_cmd: Option<String>,
     pub serial_interface: Option<String>,
     pub host: Option<String>,
     /// Opt-in (#304): `panio doctor` also runs the hook program's own
@@ -706,6 +710,7 @@ impl Lab {
             push_opt(&mut f, "on_cmd", &p.on_cmd);
             push_opt(&mut f, "off_cmd", &p.off_cmd);
             push_opt(&mut f, "state_cmd", &p.state_cmd);
+            push_opt(&mut f, "meter_cmd", &p.meter_cmd);
             push_opt(&mut f, "serial_interface", &p.serial_interface);
             if !p.levels.is_empty() {
                 let names: Vec<&str> = p.levels.keys().map(String::as_str).collect();
@@ -1457,6 +1462,23 @@ mod tests {
         );
         // The device id is plumbed via channel_host like any singleton kind.
         assert_eq!(channel_host(&rt, ChannelKind::Adb, None).unwrap(), "bench1");
+    }
+
+    /// `meter_cmd` belongs to the whole power channel: it loads, shows in the
+    /// resolved view, and no named level carries one.
+    #[test]
+    fn power_meter_cmd_loads_on_the_channel() {
+        let lab = parse("[targets.t.power]\nmeter_cmd = \"m\"\n").unwrap();
+        let p = lab.targets["t"].power.as_ref().unwrap();
+        assert_eq!(p.meter_cmd.as_deref(), Some("m"));
+        let rt = lab.resolved_target("t").unwrap();
+        let ch = rt
+            .channels
+            .iter()
+            .find(|c| c.kind == ChannelKind::Power)
+            .unwrap();
+        assert!(ch.fields.iter().any(|(k, v)| *k == "meter_cmd" && v == "m"));
+        assert_eq!(PowerLevel::default().hooks().len(), 4);
     }
 
     /// Power levels (#302): valid names, not the reserved `default`, at
