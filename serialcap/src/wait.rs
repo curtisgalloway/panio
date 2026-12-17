@@ -27,7 +27,6 @@ pub struct Request {
     pub include_pending: bool,
 }
 
-#[derive(Clone)]
 struct Acquired {
     records: Vec<Value>,
     bytes: Vec<u8>,
@@ -35,6 +34,26 @@ struct Acquired {
     lines: Vec<Value>,
     prefix_unknown: bool,
     cursor: u64,
+    /// Encoded JSON lengths of the elements of `records`, `lines` and
+    /// `pending`, summed, so the result's size is known without encoding it.
+    records_len: u64,
+    lines_len: u64,
+    pending_len: u64,
+}
+
+/// What appending one receive record would do, worked out without changing
+/// the acquisition: a record that does not fit the output budget is refused
+/// at the cost of that record alone, not of everything acquired before it.
+struct Step {
+    record: Value,
+    record_len: u64,
+    cursor: u64,
+    raw: Vec<u8>,
+    /// Lines the record completes, in order.
+    lines: Vec<Value>,
+    lines_len: u64,
+    /// Where the bytes after the record's last newline start; 0 if it has none.
+    tail: usize,
 }
 
 #[derive(Default)]
@@ -98,6 +117,21 @@ fn encoded_len(value: &impl serde::Serialize) -> u64 {
         .len() as u64
 }
 
+/// Encoded length of a byte as a JSON number.
+fn byte_len(byte: u8) -> u64 {
+    match byte {
+        0..=9 => 1,
+        10..=99 => 2,
+        _ => 3,
+    }
+}
+
+/// Encoded length of a JSON array of `count` elements whose own encoded
+/// lengths sum to `elements`.
+fn array_len(count: usize, elements: u64) -> u64 {
+    2 + elements + (count as u64).saturating_sub(1)
+}
+
 struct ResultMeta {
     started_at_ms: u64,
     finished_at_ms: u64,
@@ -140,16 +174,93 @@ fn result(
     notes: &Diagnostics,
     meta: &ResultMeta,
 ) -> Value {
+    result_of(
+        request,
+        acquired.cursor,
+        acquired.bytes.len(),
+        &acquired.records,
+        &acquired.lines,
+        &acquired.pending,
+        status,
+        notes,
+        meta,
+    )
+}
+
+/// The encoded length of `result` for `acquired` with `step` appended, found
+/// without encoding the records, lines and pending bytes again: each is
+/// measured once, when it is acquired. Encoding the whole result for every
+/// record made a wait quadratic in the records it acquired, and a serial
+/// adapter that delivers a byte or two per read makes thousands of them.
+fn result_len(
+    request: &Request,
+    acquired: &Acquired,
+    step: &Step,
+    status: &str,
+    notes: &Diagnostics,
+    meta: &ResultMeta,
+) -> u64 {
+    let (pending_count, pending_len) = if step.lines.is_empty() {
+        (
+            acquired.pending.len() + step.raw.len(),
+            acquired.pending_len + step.raw.iter().copied().map(byte_len).sum::<u64>(),
+        )
+    } else {
+        let tail = &step.raw[step.tail..];
+        (tail.len(), tail.iter().copied().map(byte_len).sum())
+    };
+    let shell = encoded_len(&result_of(
+        request,
+        step.cursor,
+        acquired.bytes.len() + step.raw.len(),
+        &[],
+        &[],
+        &[],
+        status,
+        notes,
+        meta,
+    ));
+    let pending = if request.include_pending {
+        array_len(pending_count, pending_len) - 2
+    } else {
+        0
+    };
+    shell
+        + array_len(
+            acquired.records.len() + 1,
+            acquired.records_len + step.record_len,
+        )
+        - 2
+        + array_len(
+            acquired.lines.len() + step.lines.len(),
+            acquired.lines_len + step.lines_len,
+        )
+        - 2
+        + pending
+}
+
+#[allow(clippy::too_many_arguments)]
+fn result_of(
+    request: &Request,
+    cursor: u64,
+    received: usize,
+    records: &[Value],
+    lines: &[Value],
+    pending: &[u8],
+    status: &str,
+    notes: &Diagnostics,
+    meta: &ResultMeta,
+) -> Value {
     json!({
         "type":"result", "status":status, "epoch":request.epoch,
-        "since":request.since, "through_rx_seq":acquired.cursor,
+        "since":request.since, "through_rx_seq":cursor,
         "started_at_ms":meta.started_at_ms,"finished_at_ms":meta.finished_at_ms,
         "elapsed_ms":meta.elapsed_ms,
-        "raw_bytes":acquired.bytes.len() + notes.raw_bytes,
-        "raw_length":acquired.bytes.len().saturating_add(notes.raw_length),
-        "received_bytes":acquired.bytes.len(),"records":acquired.records,
-        "complete_lines":acquired.lines,
-        "pending":if request.include_pending { Some(&acquired.pending) } else { None },
+        "raw_bytes":received + notes.raw_bytes,
+        "raw_length":received.saturating_add(notes.raw_length),
+        "received_bytes":received,"records":records,
+        "complete_lines":lines,
+        "pending":if request.include_pending { Some(pending) } else { None },
         "diagnostics":notes.values,"diagnostic_count":notes.count,
         "diagnostics_truncated":notes.truncated,"raw_truncated":notes.raw_truncated,
         "fault":meta.fault, "fault_rules":request.faults.iter().map(|(n, _)| n).collect::<Vec<_>>(),
@@ -167,32 +278,70 @@ impl Acquired {
             lines: vec![],
             cursor: since,
             prefix_unknown: since > 0,
+            records_len: 0,
+            lines_len: 0,
+            pending_len: 0,
         }
     }
 
-    fn append(&mut self, record: Value, emit: &mut impl FnMut(&Value) -> Result<()>) -> Result<()> {
+    /// Work out what appending `record` would do; `commit` does it.
+    fn step(&self, record: &Value) -> Result<Step> {
         let raw = record
             .get("bytes")
             .and_then(Value::as_array)
-            .ok_or_else(|| anyhow!("receive record has no raw bytes"))?;
-        for byte in raw {
-            let byte = byte
-                .as_u64()
-                .and_then(|n| u8::try_from(n).ok())
-                .ok_or_else(|| anyhow!("invalid raw byte"))?;
-            self.bytes.push(byte);
-            self.pending.push(byte);
-            if byte == b'\n' {
-                let line = json!({"type": "line", "through_rx_seq": record["rx_seq"], "prefix_unknown": std::mem::replace(&mut self.prefix_unknown, false), "bytes": std::mem::take(&mut self.pending)});
-                emit(&line)?;
-                self.lines.push(line);
-            }
-        }
-        self.cursor = record["rx_seq"]
+            .ok_or_else(|| anyhow!("receive record has no raw bytes"))?
+            .iter()
+            .map(|byte| {
+                byte.as_u64()
+                    .and_then(|n| u8::try_from(n).ok())
+                    .ok_or_else(|| anyhow!("invalid raw byte"))
+            })
+            .collect::<Result<Vec<u8>>>()?;
+        let cursor = record["rx_seq"]
             .as_u64()
             .ok_or_else(|| anyhow!("receive record has no cursor"))?;
-        self.records.push(record);
-        Ok(())
+        let mut lines = Vec::new();
+        let mut lines_len = 0;
+        let mut tail = 0;
+        for (i, _) in raw.iter().enumerate().filter(|(_, &b)| b == b'\n') {
+            let mut bytes = if lines.is_empty() {
+                self.pending.clone()
+            } else {
+                vec![]
+            };
+            bytes.extend_from_slice(&raw[tail..=i]);
+            let prefix_unknown = lines.is_empty() && self.prefix_unknown;
+            let line = json!({"type": "line", "through_rx_seq": record["rx_seq"], "prefix_unknown": prefix_unknown, "bytes": bytes});
+            lines_len += encoded_len(&line);
+            lines.push(line);
+            tail = i + 1;
+        }
+        Ok(Step {
+            record_len: encoded_len(record),
+            record: record.clone(),
+            cursor,
+            raw,
+            lines,
+            lines_len,
+            tail,
+        })
+    }
+
+    fn commit(&mut self, step: Step) {
+        self.bytes.extend_from_slice(&step.raw);
+        if step.lines.is_empty() {
+            self.pending_len += step.raw.iter().copied().map(byte_len).sum::<u64>();
+            self.pending.extend_from_slice(&step.raw);
+        } else {
+            self.prefix_unknown = false;
+            self.pending = step.raw[step.tail..].to_vec();
+            self.pending_len = self.pending.iter().copied().map(byte_len).sum();
+        }
+        self.lines_len += step.lines_len;
+        self.lines.extend(step.lines);
+        self.cursor = step.cursor;
+        self.records_len += step.record_len;
+        self.records.push(step.record);
     }
 }
 
@@ -360,18 +509,15 @@ pub fn run(
                     next_record_bytes = Some(raw_len);
                     break 'acquire "cap";
                 }
-                let mut candidate = acquired.clone();
-                let mut events = Vec::new();
-                let appended = candidate.append(record.clone(), &mut |line| {
-                    events.push(line.clone());
-                    Ok(())
-                });
-                if let Err(e) = appended {
-                    diagnostics.push(json!({"kind":"read_error", "message":e.to_string()}));
-                    break 'acquire "read_error";
-                }
+                let step = match acquired.step(record) {
+                    Ok(step) => step,
+                    Err(e) => {
+                        diagnostics.push(json!({"kind":"read_error", "message":e.to_string()}));
+                        break 'acquire "read_error";
+                    }
+                };
                 let event_bytes: u64 = if request.follow {
-                    events.iter().map(|event| encoded_len(event) + 1).sum()
+                    step.lines_len + step.lines.len() as u64
                 } else {
                     0
                 };
@@ -379,25 +525,26 @@ pub fn run(
                     + event_bytes
                     + 1
                     + FINISH_RESERVE
-                    + encoded_len(&result(
+                    + result_len(
                         request,
-                        &candidate,
+                        &acquired,
+                        &step,
                         "daemon_unavailable",
                         &Diagnostics::default(),
                         &meta,
-                    ));
+                    );
                 if required > request.max_output_bytes {
                     next_record_bytes = Some(raw_len);
                     required_output_bytes = Some(required);
                     break 'acquire "cap";
                 }
                 if request.follow {
-                    for event in &events {
-                        emit(event)?;
+                    for line in &step.lines {
+                        emit(line)?;
                     }
                 }
                 emitted_bytes += event_bytes;
-                acquired = candidate;
+                acquired.commit(step);
             }
         }
         if envelope["gap"] == true {
@@ -1175,6 +1322,98 @@ mod tests {
             encoded_len(&output) < MIN_OUTPUT_BYTES,
             "{}",
             encoded_len(&output)
+        );
+    }
+
+    #[test]
+    fn measured_result_length_matches_the_encoded_result() {
+        let records: [&[u8]; 7] = [
+            b"",
+            b"boot",
+            b"\n",
+            b"a\nbc\n\nd",
+            &[0, 9, 10, 99, 100, 255],
+            b"no newline yet",
+            b"\r\nlogin: ",
+        ];
+        for include_pending in [true, false] {
+            for since in [0, 10] {
+                let mut req = request(None, MAX_BYTES);
+                req.since = since;
+                req.include_pending = include_pending;
+                let mut acquired = Acquired::new(since);
+                let notes = Diagnostics::default();
+                let meta = ResultMeta {
+                    started_at_ms: 1,
+                    finished_at_ms: 2,
+                    elapsed_ms: 3,
+                    next_record_bytes: None,
+                    required_output_bytes: None,
+                    fault: None,
+                };
+                for (i, bytes) in records.iter().enumerate() {
+                    let step = acquired.step(&record(since + 1 + i as u64, bytes)).unwrap();
+                    let measured = result_len(&req, &acquired, &step, "timeout", &notes, &meta);
+                    let lines: u64 = step.lines.iter().map(encoded_len).sum();
+                    assert_eq!(step.lines_len, lines);
+                    acquired.commit(step);
+                    let encoded = encoded_len(&result(&req, &acquired, "timeout", &notes, &meta));
+                    assert_eq!(
+                        measured, encoded,
+                        "record {i}, pending {include_pending}, since {since}"
+                    );
+                }
+                // Only the first line can start before the boundary.
+                let unknown: Vec<bool> = acquired
+                    .lines
+                    .iter()
+                    .map(|line| line["prefix_unknown"] == true)
+                    .collect();
+                assert_eq!(unknown.len(), 6);
+                assert_eq!(unknown[0], since > 0);
+                assert!(!unknown[1..].contains(&true));
+            }
+        }
+    }
+
+    #[test]
+    fn many_one_byte_records_are_acquired_in_linear_time() {
+        // A USB serial adapter can deliver a byte per read, so a boot log is
+        // tens of thousands of records. Re-encoding everything acquired for
+        // each record took 37 s for 8000 of them in a release build.
+        let n = 20_000u64;
+        let mut req = request(Some("never-matches"), MAX_BYTES);
+        req.follow = false;
+        let records: Vec<Value> = (0..n)
+            .map(|i| {
+                record(
+                    11 + i,
+                    &[if i % 64 == 63 {
+                        b'\n'
+                    } else {
+                        b'a' + (i % 26) as u8
+                    }],
+                )
+            })
+            .collect();
+        let mut envelope = Some(json!({"records": records}));
+        let started = Instant::now();
+        let output = run(
+            &req,
+            |_, _| Ok(envelope.take().unwrap_or_else(|| json!({"records": []}))),
+            |_| {
+                let mut state = healthy();
+                state["health"]["evidence_through_seq"] = json!(10 + n);
+                Ok(state)
+            },
+            |_| Ok(()),
+        )
+        .unwrap();
+        assert_eq!(output["received_bytes"], n);
+        assert!(
+            started.elapsed() < Duration::from_secs(20),
+            "took {:?}",
+            started.elapsed()
         );
     }
 }
