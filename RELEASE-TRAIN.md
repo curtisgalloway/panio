@@ -171,7 +171,7 @@ feeds needs re-reading before `--update` re-pins it.
 
 | path | blob | feeds |
 |---|---|---|
-| `.github/workflows/release.yml` | 84e59d0c3d80 | Channels (every arm's build and staging), Publish |
+| `.github/workflows/release.yml` | 30f0876be34b | Channels (every arm's build and staging), Publish |
 | `.github/workflows/docs.yml` | 84432c77a36e | Publish: re-verify apt |
 | `packaging/nfpm.yaml` | 3c8d9bd416f2 | Channels: deb |
 | `packaging/scripts/build-apt-repo.sh` | 27379213bcea | Channels: deb, install like a user |
@@ -182,4 +182,4 @@ feeds needs re-reading before `--update` re-pins it.
 | `scripts/ci-coverage-check.sh` | bfb5f20bafc3 | Project: helpers |
 | `scripts/sync-windows.sh` | 8e01e028c030 | Channels: windows |
 | `README.md` | d8df90ed0456 | Channels: source; Publish: re-verify apt |
-| `AGENTS.md` | 0447f2b6bc33 | Project: bump rules, tag format; Publish |
+| `AGENTS.md` | 2ee739a26aee | Project: bump rules, tag format; Publish |
