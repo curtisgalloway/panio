@@ -198,7 +198,9 @@ impl Connection {
                 })?;
             }
         }
-        let tls = rustls::ClientConfig::builder()
+        let tls = rustls::ClientConfig::builder_with_provider(crypto_provider())
+            .with_safe_default_protocol_versions()
+            .context("setting up TLS")?
             .with_root_certificates(roots)
             .with_no_client_auth();
         let tls = Arc::new(crate::tls::DeadlineTls::new(tls));
@@ -611,6 +613,17 @@ impl Client {
 }
 
 /// io::Error::source can skip its immediate inner error; inspect get_ref too.
+/// The crypto implementation for every TLS config here: ring, the only one the
+/// `rustls` features in Cargo.toml build.
+///
+/// rustls deprecates it for having no post-quantum key exchange. The
+/// alternative, aws-lc-rs, would be a new C dependency, so ring stays for now.
+/// This is the provider `builder()` was already picking.
+#[allow(deprecated)]
+fn crypto_provider() -> Arc<rustls::crypto::CryptoProvider> {
+    Arc::new(rustls::crypto::ring::default_provider())
+}
+
 fn tls_error<'a>(err: &'a (dyn std::error::Error + 'static)) -> Option<&'a rustls::Error> {
     if let Some(tls) = err.downcast_ref::<rustls::Error>() {
         return Some(tls);
