@@ -29,6 +29,11 @@ import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "sync-windows.sh"
+ON_WINDOWS = os.name == "nt"
+# The stub-ssh cases run the script with a bare `bash`, which on a Windows
+# runner can be WSL's launcher rather than Git Bash. They run in the Linux
+# scripts job; the Windows job runs the cmd.exe case at the end instead.
+POSIX_ONLY = pytest.mark.skipif(ON_WINDOWS, reason="runs in the Linux scripts job")
 
 
 def run(tmp_path, dest):
@@ -60,6 +65,7 @@ def run(tmp_path, dest):
     return r, args
 
 
+@POSIX_ONLY
 @pytest.mark.parametrize("dest", ["C:/src/panio", "C:/Users/Test User/panio"])
 def test_the_destination_is_one_double_quoted_argument(tmp_path, dest):
     r, args = run(tmp_path, dest)
@@ -70,6 +76,7 @@ def test_the_destination_is_one_double_quoted_argument(tmp_path, dest):
     assert shlex.split(args[-1]) == ["tar", "xzf", "-", "-C", dest]
 
 
+@POSIX_ONLY
 @pytest.mark.parametrize("dest", ['C:/a" b/panio', "C:\\src\\panio\\"])
 def test_a_path_that_would_break_the_quoting_is_refused(tmp_path, dest):
     r, args = run(tmp_path, dest)
@@ -86,7 +93,6 @@ def test_a_path_that_would_break_the_quoting_is_refused(tmp_path, dest):
 # (bsdtar, System32) as it would on the bench host. No sshd is involved, so
 # this covers the remote shell's parsing, not SSH itself.
 
-ON_WINDOWS = os.name == "nt"
 
 # Runs on the Windows side: rebuild the raw command line sshd would pass to
 # cmd.exe. A string argument reaches CreateProcess verbatim, which is what
