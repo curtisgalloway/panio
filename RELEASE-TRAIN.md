@@ -172,7 +172,7 @@ feeds needs re-reading before `--update` re-pins it.
 | path | blob | feeds |
 |---|---|---|
 | `.github/workflows/release.yml` | 30f0876be34b | Channels (every arm's build and staging), Publish |
-| `.github/workflows/docs.yml` | 84432c77a36e | Publish: re-verify apt |
+| `.github/workflows/docs.yml` | 727cdb538963 | Publish: re-verify apt |
 | `packaging/nfpm.yaml` | 3c8d9bd416f2 | Channels: deb |
 | `packaging/scripts/build-apt-repo.sh` | 27379213bcea | Channels: deb, install like a user |
 | `Makefile` | d1642260ba48 | Project: helpers; Channels: source |
@@ -180,6 +180,6 @@ feeds needs re-reading before `--update` re-pins it.
 | `cli/src/skills.rs` | c252a02ecd41 | Smoke contract S2; Channels: homebrew, windows |
 | `cli/src/daemons.rs` | d316c8352912 | Smoke contract S3 |
 | `scripts/ci-coverage-check.sh` | bfb5f20bafc3 | Project: helpers |
-| `scripts/sync-windows.sh` | 8e01e028c030 | Channels: windows |
+| `scripts/sync-windows.sh` | f50a0e171c4a | Channels: windows |
 | `README.md` | d8df90ed0456 | Channels: source; Publish: re-verify apt |
 | `AGENTS.md` | 2ee739a26aee | Project: bump rules, tag format; Publish |

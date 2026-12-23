@@ -93,6 +93,13 @@ while IFS= read -r row; do
     bad=$((bad + 1))
     continue
   fi
+  # The comparison below is a prefix match, so a truncated id would match by
+  # luck and read as current. 7..40 is the range the skill's checker accepts.
+  if [ "${#pinned}" -lt 7 ] || [ "${#pinned}" -gt 40 ]; then
+    echo "  FAIL  $path (blob id '$pinned' is ${#pinned} characters; expected 7 to 40)"
+    bad=$((bad + 1))
+    continue
+  fi
   if [ ! -f "$ROOT/$path" ]; then
     echo "  FAIL  $path (pinned but missing -- the fact it feeds is gone)"
     echo "        feeds: $feeds"

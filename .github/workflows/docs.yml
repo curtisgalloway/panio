@@ -28,6 +28,7 @@ on:
       - "docs/**"
       - "mkdocs.yml"
       - "packaging/scripts/build-apt-repo.sh"
+      - "packaging/scripts/fetch-apt-debs.sh"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
   # Weekly rebuild. The apt Release file carries a 30-day Valid-Until

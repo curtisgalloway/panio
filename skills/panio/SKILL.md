@@ -992,14 +992,17 @@ Four rules, all of which will bite you otherwise:
   whichever side has it; a mounted filesystem there is a surprise removal.
   panio cannot see mount state and will not stop you. On macOS use
   `diskutil unmount force` — plain `unmount` usually loses to Spotlight.
-- **Exit 0 means the mux moved, not that the media is ready.** The USB device
-  still has to enumerate on the receiving side, which takes seconds. Poll for
-  the block device.
+- **Exit 0 does not prove the mux moved, or that the media is ready.** It means
+  the helper reported success; `usbtoggle` without a target check may only have
+  seen the device missing from the host, and may not have pressed at all. In
+  automated tests use `--require-verified` (below). The USB device also has to
+  enumerate on the receiving side, which takes seconds: poll for the block device.
 - **Always `usb state`; never assume.** The position resets to the host side
   when the KVM loses power, and a physical button can move it too.
-- **A device with no mux does not answer at all** — there is no "unsupported"
-  reply in the protocol — so it surfaces as a timeout, which the helper
-  reports as unsupported rather than broken.
+- **A device with no mux is reported as unsupported.** Most do not answer at all
+  (the protocol has no "unsupported" reply). The **Openterface Mini-KVM** V2
+  acknowledges the command but moves nothing, so `ch9329` refuses it by board ID;
+  its switchable USB-A port cannot be driven yet.
 
 ### USB sharing switch (usbtoggle)
 
@@ -1014,6 +1017,11 @@ panio usb set -t <name> --doctor --cmd "usbtoggle --device 046d:c08b \
   --close-cmd 'dsdrelay -s AA00BB11CC22DD33 off 1' \
   --open-cmd 'dsdrelay -s AA00BB11CC22DD33 on 1'"
 ```
+
+This setup is **inference-only**: it never looks at the target side. For
+automated plug/unplug tests add `--require-verified` and a `--target-check-cmd`
+that exits 0 only when the target sees that specific device (or use a trusted
+`--state-cmd` as a separate setup). One verified reading is still one sample.
 
 Gotchas:
 

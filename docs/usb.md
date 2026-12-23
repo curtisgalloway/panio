@@ -21,7 +21,7 @@ external fastboot client; the media-switching commands below do not stage RAM.
 | Device | Switched thing | Status |
 |---|---|---|
 | **Openterface KVM-Go** | onboard microSD reader | ✅ works, hardware-verified |
-| **Openterface Mini-KVM** | switchable USB-A port | ⚠️ mechanism known, no helper support yet |
+| **Openterface Mini-KVM** | switchable USB-A port | ❌ not supported: `ch9329` refuses it with an error; mechanism known, no helper yet |
 | **USB sharing switch + any relay** ([`usbtoggle`](#usb-sharing-switch-usbtoggle)) | one peripheral (keyboard, drive, hub) shared by two computers | ✅ works, hardware-verified through `panio usb` on [this USB 3.0 sharing switch](https://www.amazon.com/dp/B0HCHDC8X4) with a DSD TECH relay on its remote jack; [check yours first](#check-a-switch-before-you-rely-on-it) |
 
 **KVM-Go:** the mux uses the same serial port as the `ch9329` helper, so a
@@ -29,7 +29,11 @@ device already set up as a `hid` channel needs only a second channel.
 
 **Mini-KVM:** the mux needs a register write over the capture chip's HID
 interface ([mux spec](https://github.com/curtisgalloway/panio/blob/main/notes/openterface-usb-mux-spec.md));
-no helper implements it, so `panio usb` cannot drive a Mini-KVM.
+no helper implements it, so `panio usb` cannot drive a Mini-KVM. A V2 Mini-KVM
+(serial port `1a86:fe0c`) acknowledges the KVM-Go's switch command although
+nothing moves, so `ch9329` refuses every `usb` verb on a board that reports
+`chip_version=0x02`. On any other board, `ch9329` reads the position back one
+second after a switch and fails if it did not hold.
 
 ## Wiring it up
 
@@ -176,6 +180,14 @@ panio usb set -t pi5 --doctor --cmd "usbtoggle --device 046d:c08b \
   --open-cmd 'dsdrelay -s AA00BB11CC22DD33 on 1'"
 ```
 
+**This setup only infers `target`.** Nothing in it looks at the receiving side,
+so `usb attach-target` can exit 0 for a peripheral that reached neither
+computer. To plug and unplug a device in automated tests, add
+`--require-verified` and a `--target-check-cmd` that exits 0 only when the
+target sees *that* device (match its serial number, not just any USB device).
+A `--state-cmd` you trust is the alternative, as a separate setup. Even a
+verified reading is one sample, not proof that the device stayed connected.
+
 `--device` also takes an optional serial (`046d:c08b:AA00BB11CC22DD33`) to tell
 two identical peripherals apart. Options are written before the verb, as with
 every panio helper.
@@ -202,16 +214,23 @@ has it, and panio cannot see mount state, so it will not stop you. On macOS
 use `diskutil unmount force`; plain `diskutil unmount` often fails because
 Spotlight holds the volume open.
 
-**Exit 0 means the mux moved, not that the media is ready.** Wait a few
-seconds for the block device to appear on the receiving side.
+**Exit 0 does not prove that the mux moved, or that the media is ready.** It
+means the helper reported success. `usbtoggle` exits 0 without pressing when
+its first reading already matches the requested side, and without a target
+check that reading can be only "absent from the control host", which is also
+true of a peripheral unplugged from both. For automated tests use
+[`--require-verified`](#usb-sharing-switch-usbtoggle) with a target check.
+Either way, wait a few seconds for the block device to appear on the receiving
+side before using the media.
 
 **Never assume the position persisted.** The mux resets to host when the KVM
 loses power, and a physical button can move it. Check `panio usb state`. (On
 a sharing switch a hand on its button moves it too, and which side it picks
 after losing power has not been measured.)
 
-**Not every device has a mux.** A device without one does not answer, which
-the helper reports as a timeout.
+**Not every device has a mux.** A device without one does not answer, or, like
+the V2 Mini-KVM, answers without moving anything. `ch9329` reports both as
+"does not support USB mux switching".
 
 ---
 

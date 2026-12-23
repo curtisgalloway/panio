@@ -63,6 +63,18 @@ const USB_SWITCH_TO_HOST: u8 = 0x00;
 const USB_SWITCH_TO_TARGET: u8 = 0x01;
 const USB_SWITCH_QUERY: u8 = 0x03;
 
+/// GET_INFO's first byte on an Openterface Mini-KVM V2. The vendor firmware
+/// uses that byte as a board selector: our KVM-Go reports 0x01, our Mini-KVM V2
+/// 0x02, a real CH9329 0x38. The V2 runs the KVM-Go's MCU, so it acknowledges
+/// [`CMD_USB_SWITCH`], but its mux hangs off the video chip and never moves
+/// (#417). VID/PID cannot tell the two apart: both are 1a86:fe0c.
+const BOARD_MINI_KVM_V2: u8 = 0x02;
+
+/// How long after a switch the position is read back. The switch command's own
+/// reply can echo the requested side on a board whose mux did not move; #417
+/// saw the old side again about a second later.
+const MUX_READBACK_DELAY: Duration = Duration::from_secs(1);
+
 /// Key slots in the boot-protocol keyboard report.
 const KEY_SLOTS: usize = 6;
 
@@ -591,6 +603,7 @@ impl Session {
 
     /// Which side the USB mux is on, without changing it.
     pub fn usb_query(&mut self) -> Result<MuxSide> {
+        self.refuse_board_without_serial_mux()?;
         self.usb_cmd(USB_SWITCH_QUERY)
     }
 
@@ -598,10 +611,17 @@ impl Session {
     ///
     /// The reply carries the *resulting* position rather than a success code,
     /// so a device that ignored the request still answers with a well-formed
-    /// frame stating the old position. Comparing the two is the only success
-    /// criterion the protocol offers. The operation is idempotent — switching
-    /// to the side it is already on is harmless — so callers may retry.
+    /// frame stating the old position. A matching reply is not enough either:
+    /// a Mini-KVM V2 echoes the requested side without moving anything (#417),
+    /// so the position is also read back after [`MUX_READBACK_DELAY`]. The
+    /// operation is idempotent — switching to the side it is already on is
+    /// harmless — so callers may retry.
     pub fn usb_set(&mut self, side: MuxSide) -> Result<MuxSide> {
+        self.usb_set_with_delay(side, MUX_READBACK_DELAY)
+    }
+
+    fn usb_set_with_delay(&mut self, side: MuxSide, delay: Duration) -> Result<MuxSide> {
+        self.refuse_board_without_serial_mux()?;
         let got = self.usb_cmd(side.selector())?;
         if got != side {
             bail!(
@@ -610,7 +630,31 @@ impl Session {
                 got.as_str()
             );
         }
-        Ok(got)
+        sleep(delay);
+        let held = self.usb_cmd(USB_SWITCH_QUERY)?;
+        if held != side {
+            bail!(
+                "USB mux did not stay on {}: the device acknowledged the switch, \
+                 then read back {}. It may not support USB mux switching",
+                side.as_str(),
+                held.as_str()
+            );
+        }
+        Ok(held)
+    }
+
+    /// Refuse a board known to acknowledge the mux command without having a mux
+    /// behind it. Every board answers GET_INFO, so silence here is a real link
+    /// failure and is propagated as one.
+    fn refuse_board_without_serial_mux(&mut self) -> Result<()> {
+        if self.get_info()?.chip_version == BOARD_MINI_KVM_V2 {
+            bail!(
+                "this device does not support USB mux switching: it identifies as \
+                 an Openterface Mini-KVM (chip_version 0x02), whose switchable USB \
+                 port cannot be driven over the serial port"
+            );
+        }
+        Ok(())
     }
 
     fn usb_cmd(&mut self, selector: u8) -> Result<MuxSide> {
@@ -1615,7 +1659,9 @@ mod tests {
     #[test]
     fn usb_query_timeout_is_reworded_as_unsupported_not_transport_loss() {
         let log = WriteLog::default();
-        let port = FakePort::new(log); // empty inbox: every read times out
+        let mut port = FakePort::new(log);
+        // A real CH9329 answers GET_INFO, then every read times out.
+        port.queue_reply(&ack(CMD_GET_INFO, &[0x38, 0x01, 0x00]));
         let mut s = session_on(port);
         let err = s.usb_query().unwrap_err().to_string();
         assert!(err.contains("does not support USB mux switching"), "{err}");
@@ -1628,11 +1674,84 @@ mod tests {
     fn usb_query_nak_is_not_reworded_as_unsupported() {
         let log = WriteLog::default();
         let mut port = FakePort::new(log);
+        port.queue_reply(&ack(CMD_GET_INFO, &[0x01, 0x01, 0x00]));
         port.queue_reply(&frame_bytes(ADDR, CMD_USB_SWITCH | 0xC0, &[0xE5]));
         let mut s = session_on(port);
         let err = s.usb_query().unwrap_err().to_string();
         assert!(err.contains("rejected"), "{err}");
         assert!(!err.contains("unsupported"), "{err}");
+    }
+
+    /// A session whose device reports `board`, then answers each mux command
+    /// with the next of `sides`.
+    fn mux_session(board: u8, sides: &[u8]) -> (Session, WriteLog) {
+        let log = WriteLog::default();
+        let mut port = FakePort::new(log.clone());
+        port.queue_reply(&ack(CMD_GET_INFO, &[board, 0x01, 0x00]));
+        for &side in sides {
+            port.queue_reply(&ack(CMD_USB_SWITCH, &[side]));
+        }
+        (session_on(port), log)
+    }
+
+    /// #417: the Mini-KVM V2 acknowledges a switch its mux never makes. Every
+    /// verb is refused, before any mux command reaches the wire.
+    #[test]
+    fn mini_kvm_v2_is_refused_before_any_mux_command() {
+        for verb in ["host", "target", "state"] {
+            let (mut s, log) = mux_session(BOARD_MINI_KVM_V2, &[0x01, 0x01]);
+            let err = match verb {
+                "host" => s.usb_set_with_delay(MuxSide::Host, Duration::ZERO),
+                "target" => s.usb_set_with_delay(MuxSide::Target, Duration::ZERO),
+                _ => s.usb_query(),
+            }
+            .unwrap_err()
+            .to_string();
+            assert!(err.contains("does not support USB mux switching"), "{err}");
+            assert!(err.contains("Mini-KVM"), "{err}");
+            assert_eq!(
+                log.snapshot(),
+                vec![Session::frame(CMD_GET_INFO, &[])],
+                "{verb}: only GET_INFO may be sent"
+            );
+        }
+    }
+
+    /// The behavior reported in #417, on a board not recognized by its ID: the
+    /// switch is acknowledged, then the position reads as the old side.
+    #[test]
+    fn usb_set_fails_when_the_position_does_not_hold() {
+        let (mut s, _) = mux_session(0x01, &[USB_SWITCH_TO_TARGET, USB_SWITCH_TO_HOST]);
+        let err = s
+            .usb_set_with_delay(MuxSide::Target, Duration::ZERO)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("did not stay on target"), "{err}");
+    }
+
+    #[test]
+    fn usb_set_succeeds_when_the_readback_agrees() {
+        let (mut s, log) = mux_session(0x01, &[USB_SWITCH_TO_TARGET, USB_SWITCH_TO_TARGET]);
+        let side = s
+            .usb_set_with_delay(MuxSide::Target, Duration::ZERO)
+            .unwrap();
+        assert_eq!(side, MuxSide::Target);
+        let mux = |sel| Session::frame(CMD_USB_SWITCH, &[0, 0, 0, 0, sel]);
+        assert_eq!(
+            log.snapshot(),
+            vec![
+                Session::frame(CMD_GET_INFO, &[]),
+                mux(USB_SWITCH_TO_TARGET),
+                mux(USB_SWITCH_QUERY)
+            ]
+        );
+    }
+
+    /// Silence on GET_INFO is a dead link, not a missing mux.
+    #[test]
+    fn usb_query_on_a_silent_link_stays_a_timeout() {
+        let mut s = session_on(FakePort::new(WriteLog::default()));
+        assert!(is_reply_timeout(&s.usb_query().unwrap_err().to_string()));
     }
 
     #[test]
