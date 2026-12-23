@@ -55,9 +55,11 @@ never alongside a run. Treat everything that follows with that model in mind.
 
 The private control repository
 [`curtisgalloway/panio-hardware-ci`](https://github.com/curtisgalloway/panio-hardware-ci)
-exists (created November 25, 2026), with read-only workflow permissions. The
-next step is 1.2 in [§10](#10-phased-rollout): drafting the bench workflow,
-harness and approval manifest in that repository.
+exists (created November 25, 2026), with read-only workflow permissions, and
+step 1.2 (workflow, harness, approval manifest) is merged there. The next step
+is 1.3 in [§10](#10-phased-rollout): isolating the bench network. Which of the
+December 2026 fixes the bench covers, and which it can't, is in
+[§6, "Coverage of the December 2026 fixes"](#coverage-of-the-december-2026-fixes).
 
 ---
 
@@ -658,7 +660,7 @@ kept. A physical recovery pass never erases a CLI regression.
 
 | Test | Phase | Action through panio | Independent check | Would catch |
 |---|---|---|---|---|
-| **Unsupported device refuses** | 2 | `usb attach-target` on the Mini-KVM while no helper supports it | Must exit non-zero with an "unsupported" error. Exit 0 is a fail. Replaced by the round trip once a helper lands | #417 |
+| **Unsupported device refuses** | 2 | `usb attach-target`, `attach-host` and `state` on the Mini-KVM V2, which `ch9329` refuses by its `chip_version` 0x02 | Each must exit non-zero with "does not support USB mux switching", and the Mini-KVM's own media must stay on bench1 and never appear on the witness. Exit 0 is a fail. Replaced by the round trip once a helper lands | #417 |
 | **Keyboard** | 2 | `hid send type <nonce>` via JetKVM | `witness-agent evdev-capture` on the KVM's HID gadget; the key sequence must spell `nonce` | — |
 | **Mouse move** | 2 | `hid send move`, `hid send moveabs` | evdev shows `REL_X`/`REL_Y` (or `ABS_*`) with the right signs | — |
 | **Scroll** | 2 | `hid send scroll -200`, `scroll 3`, `scroll 0` | evdev shows `REL_WHEEL` with the right sign and total, and nothing for 0 | #415 |
@@ -678,6 +680,26 @@ Pass needs all of these: commands exit 0, the readback matches, metered power
 drops and returns, and the witness comes back with a new `boot_id`. A metered
 drop without a readback match, or the reverse, is a fail. Ping loss alone
 never counts as power loss.
+
+### Coverage of the December 2026 fixes
+
+panio PR 453 fixed three things that had only been verified in source or
+against fakes. This is what the bench does for each.
+
+| Fix | Covered by | When |
+|---|---|---|
+| `ch9329` refuses a Mini-KVM V2 (`chip_version` 0x02) (#417) | "Unsupported device refuses", above. It proves the refusal on the real board and that nothing moves | Step 2.8, once the Mini-KVM V2 is cabled. Confirming the chip value by hand (`ch9329 -d <port> info`) doesn't need the bench |
+| `ch9329` reads the mux back 1 s after a switch, on other boards (#417) | The phase 1 round trip, if the phase 1 mux is the **KVM-Go**. Its 10 s and 15 s windows already absorb the extra second | Step 1.7 onward. This is why the KVM-Go is the better answer to Q2 |
+| `sync-windows.sh` keeps a checkout path with spaces whole (#440) | Not the bench. The `windows` job in public CI runs the script through `cmd.exe` and the system `tar` on a hosted Windows runner | Every CI run |
+
+**Windows and macOS hosts are out of the bench's scope.** bench1 is a dedicated
+Linux machine, so the bench tests panio on Linux driving real devices. What a
+Windows or macOS host does without a device (argument quoting, path handling,
+the `#[cfg]` arms) belongs in hosted CI, which already runs on both. What
+needs a device *and* a Windows host, such as the `ch9329` HID path on Windows,
+stays a manual check on a Windows machine. That machine must not become a
+runner: it isn't dedicated, it isn't on the isolated segment, and a desktop
+that sleeps can't hold a lease.
 
 ## 7. Leases, cleanup and crash recovery
 
@@ -853,7 +875,7 @@ cleanup, means stop the listener and quarantine until it's understood.
 | 2.5 | Disposable execution (VM, container or overlay root) rebuilt per job, with the fence kept on the host; JIT registration only once an external provisioner owns its credential (§5.6) | You (Claude drafts) | 4–8 h | N14, N18 |
 | 2.6 | Create private `panio-hardware-report`; the GitHub App (Issues: write, public panio only); a read-only token (Actions and Contents: read); `reporter.yml` with SHA binding and idempotent publishing | You create the repo, App and token (30 min); Claude writes the workflow | 2–3 h | N12, N15, N16, N25, N30 |
 | 2.7 | `watchdog.yml` | Claude | 15 min review | N17 |
-| 2.8 | Mini-KVM "refuses cleanly" test while #417 is open | Claude | 15 min review | — |
+| 2.8 | Mini-KVM "refuses cleanly" test while #417 is open. The harness half was drafted early, in December 2026; what's left is cabling the Mini-KVM V2 and its media to bench1 and enrolling that media | Claude; you cable it | 15 min review, 30 min cabling | — |
 
 ### Phase 3: firmware channels, video, advisory release check (about 3½–4½ hours hands-on, $70–110)
 
@@ -885,7 +907,7 @@ cleanup, means stop the listener and quarantine until it's understood.
 | D8 | Pi or x86 for bench1? | Either. An N100 mini PC builds Rust about 2–3x faster and makes phase 2's VM-per-job easier. |
 | D9 | How do people and CI share the bench? | They don't, concurrently. The bench is dedicated to CI; people use it through the `bench-state` maintenance handoff (§7). |
 | Q1 | Can your existing bench double as the CI bench? | Only if it can move onto the isolated segment and be dedicated to CI, with manual work through maintenance. |
-| Q2 | Which mux is the phase 1 device: KVM-Go or `usbtoggle`? | Whichever is already cabled. |
+| Q2 | Which mux is the phase 1 device: KVM-Go or `usbtoggle`? | The **KVM-Go**, because it also exercises `ch9329`'s 1 s readback (PR 453). `usbtoggle` only if the KVM-Go isn't available. |
 | Q3 | Put the harness on a second machine, apart from the candidate? | Not planned. It's the only full defense against a hostile candidate; revisit with D6. |
 | Q4 | Concurrent manual use of a CI bench? | Out of scope. It needs a lease authority shared across Unix users, and a budget, before N10 or N22 could cover it. |
 
