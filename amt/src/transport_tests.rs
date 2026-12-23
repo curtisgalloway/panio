@@ -33,7 +33,9 @@ fn fixture_versions(
         params.not_after = rcgen::date_time_ymd(end, 1, 1);
     }
     let cert = params.signed_by(&key, &ca, &ca_key).unwrap();
-    let config = rustls::ServerConfig::builder_with_protocol_versions(versions)
+    let config = rustls::ServerConfig::builder_with_provider(crypto_provider())
+        .with_protocol_versions(versions)
+        .unwrap()
         .with_no_client_auth()
         .with_single_cert(
             vec![cert.der().clone()],
@@ -323,7 +325,9 @@ fn tls_protocol_errors_are_terminal_but_connection_refusal_can_retry() {
     let roots = rustls::RootCertStore {
         roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
     };
-    let tls = rustls::ClientConfig::builder_with_protocol_versions(&[&rustls::version::TLS13])
+    let tls = rustls::ClientConfig::builder_with_provider(crypto_provider())
+        .with_protocol_versions(&[&rustls::version::TLS13])
+        .unwrap()
         .with_root_certificates(roots)
         .with_no_client_auth();
     connection.agent = ureq::AgentBuilder::new().tls_config(Arc::new(tls)).build();
@@ -370,7 +374,9 @@ fn self_signed_leaf_uses_standard_verifier_and_still_checks_name() {
         .self_signed(&key)
         .unwrap();
     let config = Arc::new(
-        rustls::ServerConfig::builder()
+        rustls::ServerConfig::builder_with_provider(crypto_provider())
+            .with_safe_default_protocol_versions()
+            .unwrap()
             .with_no_client_auth()
             .with_single_cert(
                 vec![cert.der().clone()],

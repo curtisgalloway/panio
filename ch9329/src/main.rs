@@ -175,10 +175,12 @@ enum Cmd {
     Baud { rate: u32 },
     /// Switch or query the Openterface USB mux, which shares one onboard
     /// microSD reader between the host and the target (never both at once).
-    /// Present on the KVM-Go; a real CH9329 does not implement it and answers
-    /// with silence, which surfaces here as a timeout meaning "unsupported".
+    /// Works on the KVM-Go only. A real CH9329 does not answer, and a Mini-KVM
+    /// (chip_version 0x02) is refused; both report "does not support USB mux
+    /// switching".
     Usb {
-        /// `host` and `target` drive the mux and verify it landed there;
+        /// `host` and `target` drive the mux, then read the position back
+        /// after one second and fail if it did not hold;
         /// `state` reports the current side without changing it.
         #[arg(value_parser = ["host", "target", "state"])]
         action: String,

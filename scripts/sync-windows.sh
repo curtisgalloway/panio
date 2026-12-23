@@ -20,7 +20,7 @@
 #
 # WINDOWS_HOST is the ssh destination (a hostname or an ~/.ssh/config alias) and
 # WINDOWS_DEST the checkout on it, in the forward-slash form the host's tar takes
-# (e.g. C:/src/panio). Both come from the environment and have no default:
+# (e.g. C:/src/panio, or "C:/Users/Test User/panio"; spaces are fine). Both come from the environment and have no default:
 # the real values name private infrastructure, which does not belong in the
 # repo (AGENTS.md, "Never commit private infrastructure").
 #
@@ -40,13 +40,24 @@ if [ -z "${WINDOWS_HOST:-}" ] || [ -z "${WINDOWS_DEST:-}" ] || [ "$#" -eq 0 ]; t
 fi
 HOST="$WINDOWS_HOST"
 DEST="$WINDOWS_DEST"
+# The path is sent inside double quotes (below). A `"` in it, or a backslash
+# just before the closing quote, would end or escape that quoting.
+case "$DEST" in
+  *'"'* | *\\)
+    echo "error: WINDOWS_DEST must not contain a double quote or end in a backslash: $DEST" >&2
+    exit 2
+    ;;
+esac
 SSH_OPTS=(-o BatchMode=yes -o ServerAliveInterval=20)
 [ -n "${WINDOWS_SSH_AGENT:-}" ] && SSH_OPTS+=(-o "IdentityAgent=${WINDOWS_SSH_AGENT}")
 cd "$(dirname "$0")/.."
 # $DEST is meant to expand here, on the client, into the remote command line.
+# The escaped quotes are for the remote shell: without them it splits a path
+# with spaces into several arguments (#440). Double quotes, because PowerShell
+# and cmd.exe both group with them; cmd.exe takes single quotes literally.
 # COPYFILE_DISABLE stops macOS tar adding an AppleDouble "._<name>" file
 # beside every file that has extended attributes; the Windows side would
 # otherwise end up with hundreds of stray ._ files. Other tars ignore it.
 # shellcheck disable=SC2029
 COPYFILE_DISABLE=1 tar czf - --exclude=target --exclude=.git "$@" \
-  | ssh "${SSH_OPTS[@]}" "$HOST" "tar xzf - -C $DEST"
+  | ssh "${SSH_OPTS[@]}" "$HOST" "tar xzf - -C \"$DEST\""

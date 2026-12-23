@@ -40,6 +40,12 @@ ch9329/          WCH CH9329 UART->USB-HID bridge client. Verified on an
                    - `usb_cmd` (mux switch) turns a reply timeout into a "not
                      supported" error that is not transport loss, so a
                      mux-less `usb state` never trips uart.rs's reopen.
+                   - The mux verbs ask GET_INFO first and refuse board 0x02
+                     (Mini-KVM V2: same MCU and VID:PID as a KVM-Go, but its
+                     mux is on the video chip, so its ACK is false, #417).
+                     `usb_set` also reads the position back after 1 s
+                     (`MUX_READBACK_DELAY`). A GET_INFO timeout here is
+                     transport loss.
                    - Two verified CH9329-on-Linux workarounds: clicks go
                      through the relative report (libinput coalesces a button
                      transition in an absolute report at an unchanged

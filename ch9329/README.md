@@ -84,8 +84,10 @@ sequences.
   KVM-Go** only; a real CH9329 lacks it. Wired into panio as the `usb` channel
   (`panio usb attach-host|attach-target|state`, docs/usb.md); protocol in
   notes/openterface-usb-mux-spec.md.
-  - All three print the resulting side; `host`/`target` fail if the mux did not
-    move.
+  - All three print the resulting side; `host`/`target` read the position back
+    after one second and fail if the mux did not move or did not stay there.
+  - An Openterface Mini-KVM V2 (`chip_version=0x02`) acknowledges the command
+    without moving its USB-A port, so all three refuse it (#417).
   - A device without a mux never answers, so the wait times out and the daemon
     reports "this device does not support USB mux switching". A `usb state`
     query on ordinary hardware does not trigger a reopen (each reopen briefly toggles DTR/RTS, which resets a

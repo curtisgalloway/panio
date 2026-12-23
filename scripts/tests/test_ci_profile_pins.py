@@ -143,6 +143,42 @@ def test_a_non_hex_blob_id_fails(tmp_path):
     assert "is not hex" in r.stdout
 
 
+def full_blob_of(path: str) -> str:
+    """The full 40-character blob id of `path`."""
+    out = subprocess.run(
+        ["git", "-C", str(ROOT), "hash-object", "--no-filters", path],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return out.stdout.strip()
+
+
+@pytest.mark.parametrize("length", [1, 6])
+def test_a_truncated_but_matching_pin_fails(tmp_path, length):
+    """Issue #437: a short prefix of the right id is malformed, not current."""
+    pin = full_blob_of("README.md")[:length]
+    r = run(write_profile(tmp_path, f"| `README.md` | {pin} | Channels: source |\n"))
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "expected 7 to 40" in r.stdout
+
+
+def test_a_pin_longer_than_a_blob_id_fails_as_malformed(tmp_path):
+    """41 characters can never be a blob id, even if the first 40 match."""
+    pin = full_blob_of("README.md") + "0"
+    r = run(write_profile(tmp_path, f"| `README.md` | {pin} | Channels: source |\n"))
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "expected 7 to 40" in r.stdout
+
+
+@pytest.mark.parametrize("length", [7, 12, 40])
+def test_a_current_pin_of_a_valid_length_passes(tmp_path, length):
+    """Both ends of the accepted range, and the 12 the profile uses."""
+    pin = full_blob_of("README.md")[:length]
+    r = run(write_profile(tmp_path, f"| `README.md` | {pin} | Channels: source |\n"))
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
 def test_an_empty_sources_table_is_a_failure_not_a_pass(tmp_path):
     """The guard that matters most: no rows must not read as "nothing wrong"."""
     profile = write_profile(tmp_path, "")
