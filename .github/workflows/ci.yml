@@ -853,6 +853,15 @@ jobs:
             exit 1
           }
 
+      # scripts/sync-windows.sh sends its checkout path to a Windows shell
+      # (#440). The Linux scripts job proves what is sent; this runs it
+      # through cmd.exe and the system tar, the way the bench host would,
+      # including a path with a space. Skipped cases there run here.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: sync-windows.sh against cmd.exe (#440)
+        shell: pwsh
+        run: uv run --with pytest pytest -q scripts/tests/test_sync_windows.py
+
       # The OCR helper is not a workspace crate (it lives under ocr/ with its
       # Swift and Python siblings), so ci-coverage-check.sh does not see it and
       # it needs covering explicitly. Windows-only by nature.
