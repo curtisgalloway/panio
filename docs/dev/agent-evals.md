@@ -350,7 +350,7 @@ real.
 opens a PTY (software serial port pair), plays the DUT on the far end, drives
 `serial watch`/`send`/`log` against the near end, and asserts on the captured
 log. On macOS, serialcap opens a pty without setting a line rate (see
-`open_baud()` in `serialcap/src/serial_io.rs`): the `IOSSIOSPEED` ioctl returns
+`open_baud()` in `helpers/serialcap/src/serial_io.rs`): the `IOSSIOSPEED` ioctl returns
 ENOTTY on a pty.
 
 ### Meta / discovery (T0 — judge)

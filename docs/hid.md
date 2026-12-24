@@ -17,9 +17,9 @@ Pick the helper that matches your injector hardware. There is no default.
 
 | Helper | Drives | Bind with |
 |---|---|---|
-| [`ch9329`](https://github.com/curtisgalloway/panio/blob/main/ch9329/README.md) | KVM-over-USB devices speaking the WCH CH9329 protocol (serial-to-HID chip): the **Openterface Mini-KVM**, the **Openterface KVM-Go** (see the [KVM-Go notes](https://github.com/curtisgalloway/panio/blob/main/notes/openterface-kvm-go.md)), and the **Sipeed NanoKVM-USB**. | `--cmd "ch9329 -d <uart>"` |
-| [`jetkvm`](https://github.com/curtisgalloway/panio/blob/main/jetkvm/README.md) | The **JetKVM** network KVM (firmware 0.5.9), over the network instead of a serial port. Keyboard and mouse, plus video via `rfb+hid:` (see [Video](video.md#network-sources-rfb)); see [JetKVM](#jetkvm-network-kvm-jetkvm). | `--cmd "jetkvm -d <host>"` |
-| [`hidrig`](https://github.com/curtisgalloway/panio/blob/main/hidrig/README.md) | The DIY dual-board KB2040 rig below. The only option that also bridges the DUT's serial console and switches its power. | `--cmd "hidrig -d <data-cdc>"` |
+| [`ch9329`](https://github.com/curtisgalloway/panio/blob/main/helpers/ch9329/README.md) | KVM-over-USB devices speaking the WCH CH9329 protocol (serial-to-HID chip): the **Openterface Mini-KVM**, the **Openterface KVM-Go** (see the [KVM-Go notes](https://github.com/curtisgalloway/panio/blob/main/notes/openterface-kvm-go.md)), and the **Sipeed NanoKVM-USB**. | `--cmd "ch9329 -d <uart>"` |
+| [`jetkvm`](https://github.com/curtisgalloway/panio/blob/main/helpers/jetkvm/README.md) | The **JetKVM** network KVM (firmware 0.5.9), over the network instead of a serial port. Keyboard and mouse, plus video via `rfb+hid:` (see [Video](video.md#network-sources-rfb)); see [JetKVM](#jetkvm-network-kvm-jetkvm). | `--cmd "jetkvm -d <host>"` |
+| [`hidrig`](https://github.com/curtisgalloway/panio/blob/main/helpers/hidrig/README.md) | The DIY dual-board KB2040 rig below. The only option that also bridges the DUT's serial console and switches its power. | `--cmd "hidrig -d <data-cdc>"` |
 
 Any other injector works if it implements the command vocabulary (`type`,
 `key`, `moveabs`, …) of the [HID serial protocol](dev/hid-serial-protocol.md).
@@ -150,7 +150,7 @@ DUT as a USB HID device and is the I2C1 peripheral.
 control board; the line protocol never travels on a wire.
 
 - Design and frame format: [`hid-dual-board-design.md`](dev/hid-dual-board-design.md)
-- Host CLI: [`hidrig/README.md`](https://github.com/curtisgalloway/panio/blob/main/hidrig/README.md)
+- Host CLI: [`helpers/hidrig/README.md`](https://github.com/curtisgalloway/panio/blob/main/helpers/hidrig/README.md)
 - Wiring and firmware bring-up: the [`paniolo-hardware`](https://github.com/curtisgalloway/paniolo-hardware)
   repo's [`hidrig-kb2040/`](https://github.com/curtisgalloway/paniolo-hardware/tree/main/hidrig-kb2040)
 
@@ -161,8 +161,8 @@ control board; the line protocol never travels on a wire.
 ```bash
 # Build and install the helpers (once per control host; libexec, off PATH).
 # `make install` rebuilds everything via `panio setup`; to do just one:
-cargo install --path ch9329 --root ~/.local/libexec/panio
-cargo install --path hidrig --root ~/.local/libexec/panio
+cargo install --path helpers/ch9329 --root ~/.local/libexec/panio
+cargo install --path helpers/hidrig --root ~/.local/libexec/panio
 
 # Bind a helper to the target in the lab file — pick the one matching your
 # hardware. For ch9329, -d is the device's control UART:
@@ -373,14 +373,14 @@ cmd = "hidrig -d /dev/cu.usbmodemXXXX"
 
 Both helpers run on macOS, Linux and Windows. The optional *bench* tests the
 pipeline with no DUT: plug the **target** board into the control host and
-capture the reports it sends. Only macOS tools ship, in `hidrig/host/`.
+capture the reports it sends. Only macOS tools ship, in `helpers/hidrig/host/`.
 
 ### macOS
 
-Build with `cd hidrig/host && make`, then plug the target board into the same
+Build with `cd helpers/hidrig/host && make`, then plug the target board into the same
 Mac that drives the control link.
 
-`hidrig/host/hid_capture_usb.m` is **leak-safe**: it detaches the target board
+`helpers/hidrig/host/hid_capture_usb.m` is **leak-safe**: it detaches the target board
 from the macOS HID stack, so injected input reaches only the tool, not the
 real cursor.
 
@@ -393,7 +393,7 @@ hidrig -d /dev/cu.usbmodemXXXX moveabs 16383 16383
 > The older `hid_seize_reports.c` (`IOHIDDeviceOpen(..SeizeDevice)`) is
 > **non-exclusive** on Darwin 24/25: injected moves still move the real
 > cursor. Use it only as a passive tap. `leak_check.py` (macOS-only) checks
-> that nothing leaked; see `hidrig/host/README.md`.
+> that nothing leaked; see `helpers/hidrig/host/README.md`.
 
 ### Linux
 
@@ -407,7 +407,7 @@ No capture tool ships. Verify against a real DUT.
 
 ### Measuring latency
 
-`hidrig/host/hid_bench.py` (plain `pyserial`) sends timestamped `moveabs`
+`helpers/hidrig/host/hid_bench.py` (plain `pyserial`) sends timestamped `moveabs`
 commands; matching them to arrivals needs a macOS capture tool.
 
 On macOS the daemon lowers the serial read-latency timer (`IOSSDATALAT`) to

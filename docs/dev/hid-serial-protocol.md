@@ -28,10 +28,10 @@ HID backends need not implement them. See
 
 | Consumer | Status |
 |---|---|
-| `hidrig` CLI / `serve` daemon (`hidrig/src/`) | Reference host implementation — composes the vocabulary into HID reports |
+| `hidrig` CLI / `serve` daemon (`helpers/hidrig/src/`) | Reference host implementation — composes the vocabulary into HID reports |
 | [`hidrig-kb2040/firmware/`](https://github.com/curtisgalloway/paniolo-hardware/tree/main/hidrig-kb2040/firmware) (paniolo-hardware repo) — dual-board | Default rig: relays report bytes, does **not** parse this protocol |
 | [`hidrig-kb2040/firmware/single-board/`](https://github.com/curtisgalloway/paniolo-hardware/tree/main/hidrig-kb2040/firmware/single-board) (paniolo-hardware repo) — single-board firmware | **Retired** reference device implementation (over a UART) |
-| WCH CH9329 bridge (serial-to-USB-HID chip; see [ch9329-spec.md](https://github.com/curtisgalloway/panio/blob/main/notes/ch9329-spec.md)) | Implemented — the host-side [`ch9329`](https://github.com/curtisgalloway/panio/blob/main/ch9329/README.md) crate (one-shot CLI + `serve` daemon), a helper backend for the same `hid` channel |
+| WCH CH9329 bridge (serial-to-USB-HID chip; see [ch9329-spec.md](https://github.com/curtisgalloway/panio/blob/main/notes/ch9329-spec.md)) | Implemented — the host-side [`ch9329`](https://github.com/curtisgalloway/panio/blob/main/helpers/ch9329/README.md) crate (one-shot CLI + `serve` daemon), a helper backend for the same `hid` channel |
 
 Above `hidrig`, panio and the dashboard speak only this vocabulary, so any
 injector behind the generic `hid` channel works unchanged.

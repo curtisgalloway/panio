@@ -15,6 +15,10 @@
 
 # Enforce the project rule: every Rust crate in the repo has a CI job.
 #
+# Helpers live in helpers/<name>; cli and the shared library crates sit at the
+# top level. A helper crate or Go module anywhere else fails the check, because
+# release.yml and setup.rs build every helper from helpers/<name>.
+#
 # A crate is "covered" when its directory appears as a `working-directory:`
 # value in .github/workflows/ci.yml -- so a new crate that nobody wired into
 # CI fails the build instead of silently going untested for months. It also
@@ -63,11 +67,11 @@ if [ ! -f "$CI" ]; then
   exit 2
 fi
 
-covered="$(grep -oE 'working-directory:[[:space:]]*[A-Za-z0-9_-]+' "$CI" \
+covered="$(grep -oE 'working-directory:[[:space:]]*[A-Za-z0-9_/-]+' "$CI" \
   | awk '{print $NF}' | sort -u)"
 local_covered=""
 if [ -f "$LOCAL" ]; then
-  local_covered="$(grep -oE '^crate_job[[:space:]]+"[A-Za-z0-9_-]+"' "$LOCAL" \
+  local_covered="$(grep -oE '^crate_job[[:space:]]+"[^"]+"[[:space:]]+"[^"]+"' "$LOCAL" \
     | tr -d '"' | awk '{print $NF}' | sort -u)"
 fi
 make_covered=""
@@ -91,24 +95,27 @@ missing_local=""
 missing_make=""
 missing_release=""
 missing_setup=""
-for manifest in "$ROOT"/*/Cargo.toml; do
+misplaced=""
+for manifest in "$ROOT"/*/Cargo.toml "$ROOT"/helpers/*/Cargo.toml; do
   [ -f "$manifest" ] || continue
-  crate="$(basename "$(dirname "$manifest")")"
+  dir="$(dirname "$manifest")"
+  dir="${dir#"$ROOT"/}"
+  crate="$(basename "$dir")"
   if printf '%s\n' "$EXEMPT" | grep -qx "$crate"; then
     echo "  skip  $crate (exempt)"
     continue
   fi
-  if printf '%s\n' "$covered" | grep -qx "$crate"; then
-    echo "  ok    $crate"
+  if printf '%s\n' "$covered" | grep -qx "$dir"; then
+    echo "  ok    $dir"
   else
-    echo "  MISS  $crate"
-    missing="$missing $crate"
+    echo "  MISS  $dir"
+    missing="$missing $dir"
   fi
-  if [ -n "$local_covered" ] && ! printf '%s\n' "$local_covered" | grep -qx "$crate"; then
-    missing_local="$missing_local $crate"
+  if [ -n "$local_covered" ] && ! printf '%s\n' "$local_covered" | grep -qx "$dir"; then
+    missing_local="$missing_local $dir"
   fi
-  if [ -n "$make_covered" ] && ! printf '%s\n' "$make_covered" | grep -qx "$crate"; then
-    missing_make="$missing_make $crate"
+  if [ -n "$make_covered" ] && ! printf '%s\n' "$make_covered" | grep -qx "$dir"; then
+    missing_make="$missing_make $dir"
   fi
   # Every binary crate except cli is a helper and must ship in packages + source
   # installs. A library crate ships inside the helpers that use it.
@@ -116,7 +123,11 @@ for manifest in "$ROOT"/*/Cargo.toml; do
   if [ ! -f "$(dirname "$manifest")/src/main.rs" ] && ! grep -q '^\[\[bin\]\]' "$manifest"; then
     is_lib=1
   fi
-  if [ "$crate" != "cli" ] && [ "$is_lib" = 0 ]; then
+  if [ "$dir" != "cli" ] && [ "$is_lib" = 0 ]; then
+    case "$dir" in
+      helpers/*) ;;
+      *) misplaced="$misplaced $dir" ;;
+    esac
     if [ -n "$release_helpers" ] && ! printf '%s\n' "$release_helpers" | grep -qx "$crate"; then
       missing_release="$missing_release $crate"
     fi
@@ -136,20 +147,26 @@ if [ -f "$SETUP" ]; then
 fi
 go_local_covered=""
 if [ -f "$LOCAL" ]; then
-  go_local_covered="$(grep -oE '^go_job[[:space:]]+"[A-Za-z0-9_-]+"' "$LOCAL" \
+  go_local_covered="$(grep -oE '^go_job[[:space:]]+"[^"]+"[[:space:]]+"[^"]+"' "$LOCAL" \
     | tr -d '"' | awk '{print $NF}' | sort -u)"
 fi
-for gomod in "$ROOT"/*/go.mod; do
+for gomod in "$ROOT"/*/go.mod "$ROOT"/helpers/*/go.mod; do
   [ -f "$gomod" ] || continue
-  mod="$(basename "$(dirname "$gomod")")"
-  if printf '%s\n' "$covered" | grep -qx "$mod"; then
+  dir="$(dirname "$gomod")"
+  dir="${dir#"$ROOT"/}"
+  mod="$(basename "$dir")"
+  case "$dir" in
+    helpers/*) ;;
+    *) misplaced="$misplaced $dir" ;;
+  esac
+  if printf '%s\n' "$covered" | grep -qx "$dir"; then
     echo "  ok    $mod (go)"
   else
     echo "  MISS  $mod (go)"
-    missing_go_ci="$missing_go_ci $mod"
+    missing_go_ci="$missing_go_ci $dir"
   fi
-  if ! printf '%s\n' "$go_local_covered" | grep -qx "$mod"; then
-    missing_go_local="$missing_go_local $mod"
+  if ! printf '%s\n' "$go_local_covered" | grep -qx "$dir"; then
+    missing_go_local="$missing_go_local $dir"
   fi
   if ! printf '%s\n' "$go_setup_helpers" | grep -qx "$mod"; then
     missing_go_setup="$missing_go_setup $mod"
@@ -163,16 +180,22 @@ for gomod in "$ROOT"/*/go.mod; do
 done
 
 rc=0
+if [ -n "$misplaced" ]; then
+  echo >&2
+  echo "FAIL: helper(s) outside helpers/:$misplaced" >&2
+  echo "Move each to helpers/<name>; release.yml and 'panio setup' build from there." >&2
+  rc=1
+fi
 if [ -n "$missing_go_ci" ]; then
   echo >&2
   echo "FAIL: no CI job covers Go module(s):$missing_go_ci" >&2
-  echo "Add a job with 'working-directory: <module>' (gofmt, go vet, go test)." >&2
+  echo "Add a job with 'working-directory: helpers/<module>' (gofmt, go vet, go test)." >&2
   rc=1
 fi
 if [ -n "$missing_go_local" ]; then
   echo >&2
   echo "FAIL: scripts/ci-local.sh does not mirror Go module(s):$missing_go_local" >&2
-  echo "Add a matching 'go_job \"<module>\" \"<module>\"' line." >&2
+  echo "Add a matching 'go_job \"<module>\" \"helpers/<module>\"' line." >&2
   rc=1
 fi
 if [ -n "$missing_go_setup" ]; then
@@ -184,14 +207,14 @@ fi
 if [ -n "$missing" ]; then
   echo >&2
   echo "FAIL: no CI job covers:$missing" >&2
-  echo "Add a job to .github/workflows/ci.yml with 'working-directory: <crate>'" >&2
+  echo "Add a job to .github/workflows/ci.yml with 'working-directory: <crate dir>'" >&2
   echo "(copy an existing crate job), or add the crate to EXEMPT here with a reason." >&2
   rc=1
 fi
 if [ -n "$missing_local" ]; then
   echo >&2
   echo "FAIL: scripts/ci-local.sh does not mirror:$missing_local" >&2
-  echo "Add a matching 'crate_job \"<crate>\" \"<crate>\" \"cargo test\"' line so the" >&2
+  echo "Add a matching 'crate_job \"<crate>\" \"<crate dir>\" \"cargo test\"' line so the" >&2
   echo "Linux jobs stay reproducible before pushing." >&2
   rc=1
 fi

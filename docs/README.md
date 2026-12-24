@@ -113,7 +113,7 @@ They are **not** kept current and not published.
 | Doc | What it covers |
 |---|---|
 | [Config redesign: a CLI-managed lab](https://github.com/curtisgalloway/panio/blob/main/notes/config-redesign.md) | Lab data model, CRUD commands, per-channel dispatch, and the Python→Rust rewrite plan (the `cli/` crate). |
-| [CH9329 driver spec (clean-room)](https://github.com/curtisgalloway/panio/blob/main/notes/ch9329-spec.md) | WCH CH9329 serial protocol (frame format, GET_INFO, keyboard report, parameter-config/baud, reset, ACK codes); implemented as the [`ch9329`](https://github.com/curtisgalloway/panio/blob/main/ch9329/README.md) helper. |
+| [CH9329 driver spec (clean-room)](https://github.com/curtisgalloway/panio/blob/main/notes/ch9329-spec.md) | WCH CH9329 serial protocol (frame format, GET_INFO, keyboard report, parameter-config/baud, reset, ACK codes); implemented as the [`ch9329`](https://github.com/curtisgalloway/panio/blob/main/helpers/ch9329/README.md) helper. |
 | [Openterface deep control — findings & testing TODO](https://github.com/curtisgalloway/panio/blob/main/notes/openterface-deep-control.md) | **Partially verified (tracker §6.1 OTF-1)**: DTR unplug/replug of the A-port device works but is unstable; MS2109 GPIO mux blocked; the `????????` serial is a RAM descriptor; RTS→CH9329 reset untested. |
 | [Distributed-control implementation plan](https://github.com/curtisgalloway/panio/blob/main/notes/distributed-control-plan.md) | The original Python-era phased plan for [distributed control](distributed-control.md); superseded for mechanism details. |
 | [UEFI HTTP Boot design](https://github.com/curtisgalloway/panio/blob/main/notes/uefi-http-boot-design.md) | The design netbootd's UEFI support was built from; shipped behavior is in [netboot.md](netboot.md). |
@@ -132,7 +132,7 @@ They are **not** kept current and not published.
 - **Agent skills** in [`skills/`](https://github.com/curtisgalloway/panio/tree/main/skills): `panio` (driving a target), `kvm-puppeting` (GUI puppeting), `control-host` (building a control host), `managed-switch` (setting up a managed switch for link control). `panio skill` lists them; `panio skill <name>` prints one's `SKILL.md`.
 - [`CONTRIBUTING.md`](https://github.com/curtisgalloway/panio/blob/main/CONTRIBUTING.md): where to start as a contributor, and the privacy rules every change must follow.
 - [`AGENTS.md`](https://github.com/curtisgalloway/panio/blob/main/AGENTS.md): rules for contributors (privacy, PR checklist, releases, source constraints, adding a subsystem), plus per-component `AGENTS.md` files for internals.
-- [`hidrig/README.md`](https://github.com/curtisgalloway/panio/blob/main/hidrig/README.md): HID injector CLI and daemon; board and firmware are in [`paniolo-hardware`](https://github.com/curtisgalloway/paniolo-hardware) (`hidrig-kb2040/`).
+- [`helpers/hidrig/README.md`](https://github.com/curtisgalloway/panio/blob/main/helpers/hidrig/README.md): HID injector CLI and daemon; board and firmware are in [`paniolo-hardware`](https://github.com/curtisgalloway/paniolo-hardware) (`hidrig-kb2040/`).
 - [`docs/provenance/`](https://github.com/curtisgalloway/panio/tree/main/docs/provenance): the pinned source files read for each clean-room spec, for verifiers.
 
 ---

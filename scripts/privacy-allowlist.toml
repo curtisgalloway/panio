@@ -27,7 +27,8 @@ privacy_guide = "docs/privacy-details.md"
 # ---------------------------------------------------------------------------
 # Components that open network connections or listen on a socket.
 #
-# One table per top-level directory. `network` lists every network library or
+# One table per component: `helpers/<name>` is <name>, any other top-level
+# directory is its own name. `network` lists every network library or
 # standard-library network API the checker found in that component; the check
 # fails when it finds one that is not listed here. `documented_as` is text that
 # must appear in docs/privacy.md, so a helper that gains a network path also
@@ -120,27 +121,27 @@ purpose = "The zigplug daemon's API on 127.0.0.1 (aiohttp server, urllib client)
 
 [[urls]]
 host = "schemas.xmlsoap.org"
-paths = ["amt/src/*.rs"]
+paths = ["helpers/amt/src/*.rs"]
 reason = "XML namespace URIs in WS-Man messages. Identifiers, never fetched."
 
 [[urls]]
 host = "schemas.dmtf.org"
-paths = ["amt/src/*.rs"]
+paths = ["helpers/amt/src/*.rs"]
 reason = "XML namespace URIs in WS-Man messages. Identifiers, never fetched."
 
 [[urls]]
 host = "www.w3.org"
-paths = ["amt/src/*.rs"]
+paths = ["helpers/amt/src/*.rs"]
 reason = "SOAP envelope namespace URI. An identifier, never fetched."
 
 [[urls]]
 host = "intel.com"
-paths = ["amt/src/*.rs"]
+paths = ["helpers/amt/src/*.rs"]
 reason = "Intel IPS schema namespace URI. An identifier, never fetched."
 
 [[urls]]
 host = "panio.dev"
-paths = ["ch9329/src/*.rs"]
+paths = ["helpers/ch9329/src/*.rs"]
 reason = "A documentation link printed in an error message. Panio never fetches it."
 
 [[urls]]

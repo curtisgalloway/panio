@@ -19,10 +19,10 @@ Defaults are **platform-native**, for accuracy and latency:
 
 | Platform | Helper | Engine | Installed by |
 | --- | --- | --- | --- |
-| macOS | `visionocr` | Apple Vision (`VNRecognizeTextRequest`) | `panio setup` compiles `ocr/visionocr.swift` with `swiftc` |
-| Windows | `winocr` | `Windows.Media.Ocr` (in-box, offline) | `panio setup` builds `ocr/winocr`; the release zip ships it in `libexec` |
-| Linux (console/firmware screens) | `linuxocr` | Tesseract 5 | `panio setup` copies `ocr/linuxocr`; needs `tesseract-ocr` |
-| Linux (GUI screens) | `rapidocr` | PP-OCRv6 via RapidOCR on ONNX Runtime | `panio setup` copies `ocr/rapidocr` and, when a lab file asks for it, builds its venv |
+| macOS | `visionocr` | Apple Vision (`VNRecognizeTextRequest`) | `panio setup` compiles `helpers/ocr/visionocr.swift` with `swiftc` |
+| Windows | `winocr` | `Windows.Media.Ocr` (in-box, offline) | `panio setup` builds `helpers/ocr/winocr`; the release zip ships it in `libexec` |
+| Linux (console/firmware screens) | `linuxocr` | Tesseract 5 | `panio setup` copies `helpers/ocr/linuxocr`; needs `tesseract-ocr` |
+| Linux (GUI screens) | `rapidocr` | PP-OCRv6 via RapidOCR on ONNX Runtime | `panio setup` copies `helpers/ocr/rapidocr` and, when a lab file asks for it, builds its venv |
 
 `$PANIO_VISIONOCR` overrides the choice with an explicit path.
 
@@ -256,8 +256,8 @@ and WebP, so a JPEG whose SOF (JPEG size header) declared an enormous size
 reached the decoder in full (#167). Refusing non-PNG matches the input contract
 and what hdmicap sends.
 
-The three numbers must stay **identical** across `ocr/linuxocr`,
-`ocr/rapidocr`, `ocr/visionocr.swift` and `ocr/winocr/src/main.rs`. Each
+The three numbers must stay **identical** across `helpers/ocr/linuxocr`,
+`helpers/ocr/rapidocr`, `helpers/ocr/visionocr.swift` and `helpers/ocr/winocr/src/main.rs`. Each
 defines them once as named constants, with a comment pointing at the other
 three.
 
@@ -277,7 +277,7 @@ paths once escaped it:
 | `visionocr` | Read with `try?`, which turns a failed read into `nil` (same as EOF), so it OCR'd a truncated prefix silently. | Its bounded reader `rethrows`, and the caller dies with the underlying error. |
 | `linuxocr` | Spawned `tesseract` bare. A host without it (common: the `.deb` only Recommends it) got a `FileNotFoundError` traceback; a non-zero exit forwarded raw multi-line stderr. | Both go through `die()`: the missing-binary message names the apt package, and a non-zero exit collapses to one line keeping tesseract's message. |
 
-CI runs the Python helpers' error-path tests (`ocr/tests`) and `visionocr`'s
+CI runs the Python helpers' error-path tests (`helpers/ocr/tests`) and `visionocr`'s
 `--self-test`.
 
 ## Adding an engine

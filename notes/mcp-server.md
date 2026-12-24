@@ -108,7 +108,7 @@ before the reply arrived, the outcome is unknown.
 | `video_shot`, `video_read`, `serial_log`, `power_state`, `target_list` | Reconnect and retry automatically. Reads change nothing. |
 | `hid_send`, `serial_send`, `power_cycle`, `power_on`, `power_off` | Reconnect but **do not resend**. Return an "outcome unknown: connection lost; the action may or may not have run" error; the agent re-reads state and decides. |
 
-This is the rule `ch9329/src/uart.rs` already follows: retry idempotent
+This is the rule `helpers/ch9329/src/uart.rs` already follows: retry idempotent
 queries only. Request-ID deduplication doesn't help, because the remote worker
 usually dies with its SSH session and so forgets which IDs it ran.
 

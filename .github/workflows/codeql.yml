@@ -19,7 +19,7 @@
 # Why this repo owns the workflow:
 #
 #   1. The language list is explicit. Swift is detected here
-#      (ocr/visionocr.swift) but is deliberately not analyzed: it is a single
+#      (helpers/ocr/visionocr.swift) but is deliberately not analyzed: it is a single
 #      macOS-only wrapper over Apple's Vision framework, with no Package.swift
 #      or Xcode project for the Swift extractor to build, and it would need a
 #      macOS runner. Naming languages here records that decision instead of

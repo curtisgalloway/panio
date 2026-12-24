@@ -36,8 +36,8 @@ The Nova's EDK2 firmware can netboot four ways (PXE/HTTP × IPv4/IPv6). Of those
   transfer far faster and don't fall over when the Mac is busy.
 - **It sheds the macOS raw-frame hack.** The `/dev/bpf` send path and the static
   ARP pin exist *only* because the Pi bootloader is a silent client that never
-  answers ARP (see [tftp.rs](../netbootd/src/tftp.rs) and
-  [dhcp.rs](../netbootd/src/dhcp.rs)). A UEFI client has a complete IP/ARP/TCP
+  answers ARP (see [tftp.rs](../helpers/netbootd/src/tftp.rs) and
+  [dhcp.rs](../helpers/netbootd/src/dhcp.rs)). A UEFI client has a complete IP/ARP/TCP
   stack: it answers ARP, so the host kernel delivers to it normally. The HTTP
   transfer needs **no BPF, no setuid helper, no static ARP** — see §5.3.
 
@@ -49,7 +49,7 @@ near-zero extra cost since the DHCP branching is shared.
 
 ## 2. How netbootd works today (the parts we touch)
 
-`netbootd` (`netbootd/src/`) is one binary running two tokio tasks:
+`netbootd` (`helpers/netbootd/src/`) is one binary running two tokio tasks:
 
 - **`dhcp::serve`** — binds `0.0.0.0:67`, parses BOOTP/DHCP, answers
   `DISCOVER→OFFER` and `REQUEST→ACK` for a single fixed lease

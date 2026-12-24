@@ -21,7 +21,7 @@
 # Cargo dependencies are covered too, in one grouped PR a week across every
 # crate. There is no Cargo workspace, so each crate directory is listed; keep
 # this list in step with the Cargo.toml files in the tree (the Makefile's
-# CRATES plus ocr/winocr). A merged Cargo bump counts toward the weekly
+# CRATES plus helpers/ocr/winocr). A merged Cargo bump counts toward the weekly
 # release; a GitHub Actions bump does not, because it changes no shipped code.
 #
 # The weekly Cargo batch is compatible updates only (GitHub #411).
@@ -49,23 +49,23 @@ updates:
 
   - package-ecosystem: cargo
     directories:
-      - /amt
-      - /cambrionix
-      - /ch9329
+      - /helpers/amt
+      - /helpers/cambrionix
+      - /helpers/ch9329
       - /cli
-      - /dsdble
-      - /dsdrelay
-      - /hdmicap
-      - /hidrig
-      - /kasaplug
-      - /netbootd
-      - /ocr/winocr
-      - /phidget
+      - /helpers/dsdble
+      - /helpers/dsdrelay
+      - /helpers/hdmicap
+      - /helpers/hidrig
+      - /helpers/kasaplug
+      - /helpers/netbootd
+      - /helpers/ocr/winocr
+      - /helpers/phidget
       - /secret
-      - /serialcap
-      - /shellyplug
-      - /switchport
-      - /usbtoggle
+      - /helpers/serialcap
+      - /helpers/shellyplug
+      - /helpers/switchport
+      - /helpers/usbtoggle
     versioning-strategy: lockfile-only
     schedule:
       interval: weekly

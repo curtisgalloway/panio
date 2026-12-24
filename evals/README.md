@@ -186,7 +186,7 @@ python3.12 serial_loopback.py s4 s2      # by id
 ```
 
 > **Runs on macOS and Linux.** macOS needed serialcap to learn to open a pty
-> without setting a line rate (see `open_baud()` in `serialcap/src/serial_io.rs`);
+> without setting a line rate (see `open_baud()` in `helpers/serialcap/src/serial_io.rs`);
 > before that every scenario here reported **SKIP**. Verified 6/6 PASS on
 > macOS 26.6 / Apple Silicon.
 

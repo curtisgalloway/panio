@@ -17,7 +17,7 @@
 #
 # No crate job builds with --locked, so cargo quietly rewrites a stale lockfile
 # in the runner's checkout and the build goes green. That hid two problems:
-# netbootd/Cargo.lock had no entry for its socket2 dependency, and Dependabot's
+# helpers/netbootd/Cargo.lock had no entry for its socket2 dependency, and Dependabot's
 # lockfile-only batch #419 pinned windows-sys 0.61 and thiserror 2 while the
 # manifests still required 0.59 and 1. A green run then said nothing about the
 # lockfile that ships.
@@ -27,7 +27,7 @@
 # too) and fails if the lockfile would need any change. It downloads the
 # index but builds nothing.
 #
-# Only directories with a committed Cargo.lock are checked. ocr/winocr has no
+# Only directories with a committed Cargo.lock are checked. helpers/ocr/winocr has no
 # lockfile; it is built fresh in the windows job.
 #
 # Fix a failure by running `cargo update --workspace` (or any cargo build) in

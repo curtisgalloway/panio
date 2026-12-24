@@ -263,7 +263,7 @@ panio --plugin-path /opt/lab-plugins helper   # one command, without the variabl
 
 The `hidrig` control board can also switch a DUT power relay
 (`hidrig power off|on|cycle`) behind these hooks (see
-[`hidrig/README.md`](https://github.com/curtisgalloway/panio/blob/main/hidrig/README.md)).
+[`helpers/hidrig/README.md`](https://github.com/curtisgalloway/panio/blob/main/helpers/hidrig/README.md)).
 
 ### Commands backed by hooks
 
@@ -901,7 +901,7 @@ protocol cannot read an output back, so panio cannot confirm the relay moved.
 Terms used here: *VINT* is Phidgets' port-and-module system, and a *hub* is
 the USB device the modules plug into; see the [glossary](glossary.md).
 
-The module table in `phidget/src/devices.rs` is built so more VINT modules can
+The module table in `helpers/phidget/src/devices.rs` is built so more VINT modules can
 be added later; only the REL1100 is enabled today.
 
 ### Wiring and addresses
@@ -1021,13 +1021,13 @@ no `-d`). `--no-daemon` forces the direct path, for debugging only.
 
 ### Installation
 
-`panio setup` / `make install` installs `zigplug/` as a uv tool when `uv` is
+`panio setup` / `make install` installs `helpers/zigplug/` as a uv tool when `uv` is
 on `PATH`, with its shim in the private libexec dir. Run it by hand via
 `panio helper zigplug …`.
 
 ```bash
 # manual equivalent
-UV_TOOL_BIN_DIR=~/.local/libexec/panio/bin uv tool install --force ~/src/panio/zigplug
+UV_TOOL_BIN_DIR=~/.local/libexec/panio/bin uv tool install --force ~/src/panio/helpers/zigplug
 ```
 
 ### One-time setup: form the network
@@ -1042,7 +1042,7 @@ panio helper zigplug -d /dev/cu.usbserial-XXXX form --channel 25 # or explicit (
 **If formation fails with "too much RF interference":** put the dongle on a
 USB 2.0 extension cable, away from USB 3.x ports, hubs and video-capture
 devices. To factory-reset stale dongle state, run
-`python -m zigpy_znp.tools.nvram_reset <device>` from the `zigplug/` venv.
+`python -m zigpy_znp.tools.nvram_reset <device>` from the `helpers/zigplug/` venv.
 
 ### Pairing plugs
 

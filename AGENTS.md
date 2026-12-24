@@ -214,7 +214,7 @@ reflect the change.** Stale docs/help make the PR incomplete; fix them in the
 
    Five CI lint jobs are not mirrored by `ci-local.sh`; run them on the host:
    `shellcheck` (`git ls-files -z '*.sh' | xargs -0 shellcheck`), `zigplug`
-   (`cd zigplug && uv sync --frozen && uv run pyink --check . && uv run
+   (`cd helpers/zigplug && uv sync --frozen && uv run pyink --check . && uv run
    python -m compileall -q src`), `evals-check` (`python3.12 evals/run.py
    --check`, step 1), `actions-pinned` (`bash scripts/ci-actions-pinned.sh`,
    step 7), and `release-guards` (`python3 scripts/ci-release-guards.py`: every
@@ -223,7 +223,7 @@ reflect the change.** Stale docs/help make the PR incomplete; fix them in the
    against a tag also has `ref_type == 'tag'`; #338).
 
 5. **Every crate has a CI job — no exceptions.** A crate is not finished until
-   `.github/workflows/ci.yml` has a job for it (`working-directory: <crate>`,
+   `.github/workflows/ci.yml` has a job for it (`working-directory: <crate dir>`,
    fmt + clippy `-D warnings` + test, copied from an existing crate job) *and*
    `scripts/ci-local.sh` has a matching `crate_job` line; the `coverage` job
    (`scripts/ci-coverage-check.sh`) fails the build otherwise. A crate that
@@ -234,7 +234,7 @@ reflect the change.** Stale docs/help make the PR incomplete; fix them in the
 6. **Code scanning is advanced setup, not default setup.** CodeQL runs from
    `.github/workflows/codeql.yml`; GitHub's "default setup" must stay disabled
    (the two can't both be active), so don't move back to it to silence a prompt.
-   The workflow omits Swift (`ocr/visionocr.swift` is macOS-only, with no Swift
+   The workflow omits Swift (`helpers/ocr/visionocr.swift` is macOS-only, with no Swift
    package for the extractor).
 
    It pins a **Rust 1.94 sysroot** via `CODEQL_EXTRACTOR_RUST_OPTION_SYSROOT`
@@ -445,16 +445,18 @@ on every helper invocation. Contract: docs/dev/adding-power-helpers.md.
 
 ## Module layout
 
-Each directory has an `AGENTS.md`. `cli/` (the `panio` control plane), `hdmicap/` (HDMI capture, RFB,
-dashboard), `serialcap/` (serial daemon), `netbootd/` (DHCP + TFTP + HTTP
-netboot), `hidrig/` (dual-board KB2040 HID injector), `ch9329/` (CH9329 HID
-helper), and `secret/` (shared secret-resolution library) are Rust; `jetkvm/`
-(JetKVM HID + H.264-to-RFB helper) is Go; `zigplug/` (Zigbee power helper) is
-Python; `cambrionix/`, `dsdrelay/`, `dsdble/`, `phidget/` (Phidgets VINT relay modules over raw USB), `shellyplug/`, `kasaplug/` (TP-Link Kasa plugs and strips over the legacy local protocol), and `amt/` are Rust power helpers; `usbtoggle/`
+Everything panio runs as a separate helper or daemon lives in `helpers/<name>/`; the
+CLI (`cli/`) and the library it shares with some helpers (`secret/`) stay at the top
+level. Each of these directories has an `AGENTS.md`. `cli/` (the `panio` control plane), `helpers/hdmicap/` (HDMI capture, RFB,
+dashboard), `helpers/serialcap/` (serial daemon), `helpers/netbootd/` (DHCP + TFTP + HTTP
+netboot), `helpers/hidrig/` (dual-board KB2040 HID injector), `helpers/ch9329/` (CH9329 HID
+helper), and `secret/` (shared secret-resolution library) are Rust; `helpers/jetkvm/`
+(JetKVM HID + H.264-to-RFB helper) is Go; `helpers/zigplug/` (Zigbee power helper) is
+Python; `helpers/cambrionix/`, `helpers/dsdrelay/`, `helpers/dsdble/`, `helpers/phidget/` (Phidgets VINT relay modules over raw USB), `helpers/shellyplug/`, `helpers/kasaplug/` (TP-Link Kasa plugs and strips over the legacy local protocol), and `helpers/amt/` are Rust power helpers; `helpers/usbtoggle/`
 (a toggle-only USB sharing switch pressed by any relay; a `usb` channel helper, not a
-power helper) is a Rust helper; `switchport/`
+power helper) is a Rust helper; `helpers/switchport/`
 (managed-switch port link/PoE control, TP-Link Easy Smart + SNMP; a link helper wired via
-the netboot link hooks, not a power helper) is a Rust helper; `ocr/`
+the netboot link hooks, not a power helper) is a Rust helper; `helpers/ocr/`
 holds the OCR helpers (Apple Vision on macOS, Tesseract on Linux).
 
 ## Runtime paths
@@ -496,7 +498,7 @@ host-singleton daemons (zigplug/cambrionix/netbootd) are one per host, in
   [Never commit private infrastructure](#never-commit-private-infrastructure).
 - **No new dependencies without discussion.** Keep each crate's dependency set
   lean and justify any new crate in review. (`zigplug` is the one remaining
-  Python component; its deps live in `zigplug/pyproject.toml`.)
+  Python component; its deps live in `helpers/zigplug/pyproject.toml`.)
 - **Format and lint.** CI runs `cargo fmt --check` and `cargo clippy
   --all-targets -- -D warnings` per crate (every crate in the Makefile `CRATES`
   list has a job); keep both clean. `make fmt` formats every crate. `zigplug`
@@ -536,7 +538,7 @@ op run --env-file .env -- ssh control-mac "panio power-cycle target-machine"
 binary wired in via the generic power hooks. Follow
 [docs/dev/adding-power-helpers.md](docs/dev/adding-power-helpers.md) (hook
 contract, CLI conventions, Rust/Python skeletons, verification ladder, PR
-checklist). Exemplars: `cambrionix/`, `zigplug/`, and `shellyplug/` (the
+checklist). Exemplars: `helpers/cambrionix/`, `helpers/zigplug/`, and `helpers/shellyplug/` (the
 simplest: a stateless HTTP one-shot).
 
 A genuine new subsystem (a channel with its own commands/daemon) goes in the
@@ -550,16 +552,16 @@ A new **crate** also needs a CI job and a `scripts/ci-local.sh` line (PR
 checklist step 5), its own `AGENTS.md` for internals, and a mention in Module
 layout above.
 
-A new **helper binary** must be registered everywhere the helper set is named,
+A new **helper binary** lives in `helpers/<name>/` and must be registered everywhere the helper set is named,
 or it builds green in CI and never reaches users:
-- `Makefile` — `CRATES`
+- `Makefile` — `CRATES` (as `helpers/<name>`)
 - `cli/src/setup.rs` — `HELPER_CRATES` (what `panio setup` installs from a clone)
 - `.github/workflows/release.yml` — the `HELPERS` env list **and** the rust-cache
   `workspaces` block (v0.1.13 shipped without `amt` because this was missed)
 - `packaging/nfpm.yaml` — the helper list in the package description
 
 `scripts/ci-coverage-check.sh` (the `coverage` job) fails the build when the
-`Makefile`, release `HELPERS`, or `HELPER_CRATES` lists omit a crate; the release
+`Makefile`, release `HELPERS`, or `HELPER_CRATES` lists omit a crate, or when a helper sits outside `helpers/`; the release
 smoke test checks every `HELPERS` binary landed in the `.deb`.
 
 ## Platform support
@@ -645,8 +647,8 @@ relay driven through the generic power hooks instead.
   upgrade`; use `brew reinstall` or bump the formula `revision`. After a local
   `make rust`, the Homebrew keg can shadow the `~/.cargo/bin` panio on PATH.
 - **Component gotchas live with the component.** Capture-device identity and the
-  macOS capture layer: hdmicap/AGENTS.md. The pty line-rate rule and serial-port
+  macOS capture layer: helpers/hdmicap/AGENTS.md. The pty line-rate rule and serial-port
   exclusivity (`tio`/`screen`/serialcap; `serial watch` vs `serial connect`):
-  serialcap/AGENTS.md. OCR character confusions: ocr/AGENTS.md.
+  helpers/serialcap/AGENTS.md. OCR character confusions: helpers/ocr/AGENTS.md.
 - **Do not change the target's console font to improve OCR**; other agents rely
-  on it (see ocr/AGENTS.md).
+  on it (see helpers/ocr/AGENTS.md).

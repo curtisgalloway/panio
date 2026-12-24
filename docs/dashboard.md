@@ -168,9 +168,9 @@ frame-ancestors 'none'`).
 ## Third-party code
 
 The page vendors xterm.js and noVNC v1.7.0 so it works on an isolated network.
-noVNC is one esbuild bundle (`hdmicap/assets/novnc.js`) under MPL-2.0, with its
+noVNC is one esbuild bundle (`helpers/hdmicap/assets/novnc.js`) under MPL-2.0, with its
 pako dependency under MIT; both notices are in
-`hdmicap/assets/novnc-LICENSE.txt`. `scripts/vendor-novnc.sh` rebuilds it
+`helpers/hdmicap/assets/novnc-LICENSE.txt`. `scripts/vendor-novnc.sh` rebuilds it
 reproducibly from a pinned, checksummed release.
 
 ---

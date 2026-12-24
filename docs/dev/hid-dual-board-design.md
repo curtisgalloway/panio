@@ -28,7 +28,7 @@ SPDX-License-Identifier: Apache-2.0
 
 ## 1. Motivation & history
 
-The rig has been two-board before. Per `hidrig/README.md`'s History note, the **first**
+The rig has been two-board before. Per `helpers/hidrig/README.md`'s History note, the **first**
 version was a USB-CDC control board relaying a **binary I2C protocol** to a USB-HID target
 board, and it was collapsed to a single board over UART specifically to eliminate "the
 second board, the binary I2C protocol, and **the duplicated opcode tables**." The opcode
@@ -223,7 +223,7 @@ Because the host composes reports, the host composer must match the target board
 descriptor **exactly** (report IDs, field order, the 0..32767 absolute range). The
 descriptor lives in [`hidrig-kb2040/firmware/target/boot.py`](https://github.com/curtisgalloway/paniolo-hardware/blob/main/hidrig-kb2040/firmware/target/boot.py)
 in the paniolo-hardware repo — a change there requires a matching change to this repo's
-`hidrig/src/compose.rs`. Treat it as a versioned contract: the
+`helpers/hidrig/src/compose.rs`. Treat it as a versioned contract: the
 `version` control command should let the daemon confirm it is talking to a compatible
 descriptor before composing.
 
