@@ -172,12 +172,13 @@ instead.
 |---|---|---|
 | JetKVM (on **stable** firmware) | HID and video tests; would have caught #415 | $70–90 |
 | Openterface Mini-KVM | Covers #417 once a helper exists; until then, a test that proves `usb` refuses it | $100–140 |
+| Openterface **V1** (CH9329 behind a CH340, `1a86:7523`), CH9329 at the factory 9600 baud | `ch9329` baud autodetection (#81). V2 boards present CDC-ACM, where baud does nothing, so they can't reproduce it | $0 if owned; check availability |
 | DSD Tech SH-UR04A 4-channel USB relay | Switches the target's power | $15–20 |
 | **Metering** smart plug (a Shelly Plug model that reports watts; panio-supported) in series with the target's supply | Independent observation of electrical power ([§6](#6-how-each-test-verifies-the-outcome)) | $20–30 |
 | Second (non-metering) smart plug, Shelly or Kasa | Power-cycle a wedged KVM during recovery | $15–25 |
 | Second boot medium for bench1 (or a second SD card) | Disposable, re-imaged execution environment ([§5.6](#56-execution-users-scopes-and-state)) | $10–20 |
 
-**Phase 2 total: $230–325 if all six are bought.** Each is optional on its own;
+**Phase 2 total: $230–325 if the six items other than the Openterface V1 are bought.** Each is optional on its own;
 price the ones you need.
 
 ### Phase 3 additions
@@ -660,12 +661,13 @@ kept. A physical recovery pass never erases a CLI regression.
 
 | Test | Phase | Action through panio | Independent check | Would catch |
 |---|---|---|---|---|
-| **Unsupported device refuses** | 2 | `usb attach-target`, `attach-host` and `state` on the Mini-KVM V2, which `ch9329` refuses by its `chip_version` 0x02 | Each must exit non-zero with "does not support USB mux switching", and the Mini-KVM's own media must stay on bench1 and never appear on the witness. Exit 0 is a fail. Replaced by the round trip once a helper lands | #417 |
+| **Unsupported device refuses** | 2 | First the candidate's `ch9329 -d <port> info`, which must report `chip_version=0x02`. Then `usb attach-target`, `attach-host` and `state` on the Mini-KVM V2, which `ch9329` refuses by that value | Each must exit non-zero with "does not support USB mux switching", and the Mini-KVM's own media must stay on bench1 and never appear on the witness. Exit 0 is a fail. Replaced by the round trip once a helper lands | #417 |
 | **Keyboard** | 2 | `hid send type <nonce>` via JetKVM | `witness-agent evdev-capture` on the KVM's HID gadget; the key sequence must spell `nonce` | — |
 | **Mouse move** | 2 | `hid send move`, `hid send moveabs` | evdev shows `REL_X`/`REL_Y` (or `ABS_*`) with the right signs | — |
 | **Scroll** | 2 | `hid send scroll -200`, `scroll 3`, `scroll 0` | evdev shows `REL_WHEEL` with the right sign and total, and nothing for 0 | #415 |
 | **Power** | 2 | Relay off, then on (commands must exit 0) | See below | — |
 | **Video** | 3 | `video` capture plus OCR | `witness-agent show-nonce <hex>` puts the fresh nonce on `tty1` in a large font; OCR of the capture must find it, and a stale frame must fail | — |
+| **Baud autodetect at the factory rate** | 2 | The candidate's `ch9329 -d <port> info` without `-b`, six times, against the Openterface V1. This acts through the helper directly, because #81 is in the helper | Each run must report `baud=9600`. A forced `-b 9600` probe before and after is the control: if either fails, the chip is at fault, so the verdict is infra-error, not fail | #81 |
 | **Firmware recorded** | 2 | `doctor` / JetKVM `/version` | Not a verdict; written to the summary ([§9](#9-firmware-channels)) | — |
 
 **Power: three separate things, kept separate.**
@@ -684,12 +686,14 @@ never counts as power loss.
 ### Coverage of the December 2026 fixes
 
 panio PR 453 fixed three things that had only been verified in source or
-against fakes. This is what the bench does for each.
+against fakes, and #81's earlier fix was never verified on the setup that
+failed. This is what the bench does for each.
 
 | Fix | Covered by | When |
 |---|---|---|
-| `ch9329` refuses a Mini-KVM V2 (`chip_version` 0x02) (#417) | "Unsupported device refuses", above. It proves the refusal on the real board and that nothing moves | Step 2.8, once the Mini-KVM V2 is cabled. Confirming the chip value by hand (`ch9329 -d <port> info`) doesn't need the bench |
+| `ch9329` refuses a Mini-KVM V2 (`chip_version` 0x02) (#417) | "Unsupported device refuses", above. It proves the refusal on the real board and that nothing moves | Step 2.8, once the Mini-KVM V2 is cabled. The test checks the chip value with `ch9329 info` first; Curtis chose the bench over a one-off manual check (December 24, 2026) |
 | `ch9329` reads the mux back 1 s after a switch, on other boards (#417) | The phase 1 round trip, if the phase 1 mux is the **KVM-Go**. Its 10 s and 15 s windows already absorb the extra second | Step 1.7 onward. This is why the KVM-Go is the better answer to Q2 |
+| `ch9329` waits between baud candidates (#81, shipped in v0.1.11 but never verified on the failing setup) | "Baud autodetect at the factory rate", above, on bare-metal Linux | Step 2.9, once an Openterface V1 is found and cabled |
 | `sync-windows.sh` keeps a checkout path with spaces whole (#440) | Not the bench. The `windows` job in public CI runs the script through `cmd.exe` and the system `tar` on a hosted Windows runner | Every CI run |
 
 **Windows and macOS hosts are out of the bench's scope.** bench1 is a dedicated
@@ -875,7 +879,8 @@ cleanup, means stop the listener and quarantine until it's understood.
 | 2.5 | Disposable execution (VM, container or overlay root) rebuilt per job, with the fence kept on the host; JIT registration only once an external provisioner owns its credential (§5.6) | You (Claude drafts) | 4–8 h | N14, N18 |
 | 2.6 | Create private `panio-hardware-report`; the GitHub App (Issues: write, public panio only); a read-only token (Actions and Contents: read); `reporter.yml` with SHA binding and idempotent publishing | You create the repo, App and token (30 min); Claude writes the workflow | 2–3 h | N12, N15, N16, N25, N30 |
 | 2.7 | `watchdog.yml` | Claude | 15 min review | N17 |
-| 2.8 | Mini-KVM "refuses cleanly" test while #417 is open. The harness half was drafted early, in December 2026; what's left is cabling the Mini-KVM V2 and its media to bench1 and enrolling that media | Claude; you cable it | 15 min review, 30 min cabling | — |
+| 2.8 | Mini-KVM "refuses cleanly" test while #417 is open, including the `chip_version` check. The harness half was drafted early, in December 2026; what's left is cabling the Mini-KVM V2 and its media to bench1, enrolling that media, and setting `refusal.board_device` | Claude; you cable it | 15 min review, 30 min cabling | — |
+| 2.9 | Baud autodetect test (#81). The harness half was drafted in December 2026; what's left is finding an Openterface V1, cabling its serial port to bench1, and adding the `[autodetect]` lab section | You | 30 min, plus finding the board | — |
 
 ### Phase 3: firmware channels, video, advisory release check (about 3½–4½ hours hands-on, $70–110)
 
