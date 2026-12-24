@@ -368,7 +368,7 @@ jobs:
     name: netbootd (macOS, fmt, clippy, test)
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
-    runs-on: macos-latest
+    runs-on: macos-26
     defaults:
       run:
         working-directory: netbootd
@@ -892,7 +892,7 @@ jobs:
     name: macos (hdmicap, visionocr)
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
-    runs-on: macos-latest
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Strip doc-only files (enforces the doc-only skip invariant)
