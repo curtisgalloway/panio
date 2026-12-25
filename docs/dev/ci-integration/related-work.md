@@ -15,8 +15,8 @@
 ## TL;DR
 
 **labgrid is the mature, broad, distributed board-farm standard. panio is a focused,
-agent-first, single-host tool with capabilities labgrid deliberately does not have (on-device
-OCR, HID injection, macOS support).** They agree on the fundamentals — and labgrid's design
+agent-first tool, with no central server, and with capabilities labgrid deliberately does not
+have (on-device OCR, HID injection, macOS support).** They agree on the fundamentals — and labgrid's design
 choices independently *validate* the direction of panio's CI-integration work (raw-socket
 serial, discrete power verbs, a driver/protocol abstraction). Panio's reason to exist is not
 to out-feature labgrid on hardware drivers; it is to serve the **single-target,
@@ -30,9 +30,9 @@ agent-in-the-loop bring-up** niche that labgrid under-serves.
 | License / language | Apache-2.0; Python + Rust + Swift | LGPL-2.1; Python |
 | Layer | Device-control "wrangling" layer | Device-control / hardware-abstraction layer (explicitly *not* a test framework) |
 | Produces verdicts? | No (by design) | No — pytest produces them |
-| Topology | **Single control host, SSH-driven**; no central server | **Distributed**: coordinator + exporter(s) + client(s) |
+| Topology | **One or more control hosts, SSH-driven** from one [lab file](../../distributed-control.md); no central server | **Distributed**: coordinator + exporter(s) + client(s) |
 | Transport | Plain SSH + per-daemon HTTP/WebSocket | **gRPC** (since v25.0, May 2025; previously crossbar/WAMP) + direct client→exporter SSH for the data plane |
-| Multi-user | None (single host) | Coordinator-enforced **places**: acquire/lock + reservations |
+| Multi-user | Optional per-target [**leases**](../../leases.md): one holder at a time, time-limited; no queue or bookings | Coordinator-enforced **places**: acquire/lock + reservations |
 | Host OS | **macOS + Linux** | **Linux only** (Debian; exporter requires `ser2net`) |
 | Driver breadth | ~5 subsystems, hand-built | **Dozens** of drivers (power/serial/boot/flash/JTAG/mux/instrumentation) |
 | Primary use | AI agent over SSH; interactive bring-up | pytest plugin; board farms / CI |
@@ -47,14 +47,41 @@ modeled as **Places** that clients/CI **acquire, lock, and reserve**; a central 
 plane runs **directly client→exporter over SSH**. The exporter runs on the host physically wired
 to the boards. This is built for many boards, many hosts, many users.
 
-**panio is single-host-first.** No coordinator, no daemon-of-daemons: the `panio` binary
-plus per-subsystem daemons on one control host, driven by an agent over SSH, with state in flat
-files (see [`../architecture.md`](../architecture.md)). It trades labgrid's scale for **zero
-infrastructure** and a tight agent-in-the-loop loop.
+**panio has no coordinator.** It is the `panio` binary plus per-subsystem daemons on each
+control host, driven by an agent over SSH, with state in flat files on that host (see
+[`../architecture.md`](../architecture.md)). One lab file can describe several control hosts
+(see [distributed control](../../distributed-control.md)). It trades labgrid's scale for
+**zero infrastructure** and a tight agent-in-the-loop loop.
 
 Notably, panio's planned **"verbs backed by per-target backends"** (see [`design.md`](design.md))
 is effectively a rediscovery of labgrid's **Protocol/Driver** split — labgrid is evidence that
 the abstraction is the right call.
+
+## Sharing boards between users
+
+Both tools can keep two people, or two agents, from driving one board at the same time. They
+differ in who enforces it and in how much scheduling they do.
+
+- **panio: leases.** `panio lease acquire` reserves a whole target and prints a token. Whoever
+  carries the token is the holder, so two agents under one Unix user can be different holders.
+  Everyone else can still read (serial log, screenshots, power state), but commands that change
+  the target are refused with exit 23.
+    - A lease ends after its duration (default 2 h) or when idle (default 30 min). Ending it
+      stops the target's daemons and netboot session, and leaves power alone.
+    - The record is a file on the target's control host, and panio checks it on each command.
+      There is no lease server.
+    - Leases are opt-in. A target can be set to need one (`lease_required`).
+- **labgrid: places.** The coordinator records who has acquired each place, and clients can
+  queue for one with a reservation.
+
+What panio's leases do not do:
+
+- **No queue or future bookings.** `acquire --wait` polls until the board is free.
+- **No lease on a target whose channels span more than one control host.**
+- **No access control.** A lease prevents accidents between cooperating users. Anyone can take
+  one over with `--preempt`.
+
+See [target leases](../../leases.md) for the full behavior.
 
 ## Device-control primitives, head-to-head
 
@@ -103,14 +130,16 @@ Panio is not trying to replace labgrid or beat it on driver breadth. Its reasons
 2. **Capabilities labgrid lacks:** on-device **OCR** of the screen, a **USB-HID injection** rig
    (real keyboard/mouse emulation), and a combined **video+serial dashboard** for the human/agent
    in the loop.
-3. **Zero-infrastructure single host.** No coordinator/exporter/client to stand up; one wired
-   control host and you're going. Lower friction for one board than labgrid's distributed model.
+3. **Zero infrastructure.** No coordinator/exporter/client to stand up; one wired
+   control host and you're going, and more hosts are entries in the lab file. Lower friction for
+   one board than labgrid's distributed model.
 4. **macOS support.** labgrid's exporter is Linux/Debian-only; panio runs first-class on macOS
    (as well as Linux), which matters for developers on Mac workstations doing bring-up.
 
-The honest counterpoint: for a **multi-board, multi-user board farm**, labgrid is the right tool
-today and panio is not trying to be. Panio should lean into the single-target,
-agent-in-the-loop niche labgrid under-serves.
+The counterpoint: for a **large board farm with many users**, where people queue for boards and a
+central service tracks them, labgrid is the right tool today and panio is not trying to be.
+Leases cover a smaller case: a few people or agents sharing a few boards. Panio should lean into
+the single-target, agent-in-the-loop niche labgrid under-serves.
 
 ## Open strategic question
 
