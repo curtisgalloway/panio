@@ -1,14 +1,20 @@
-# Related work: panio vs. labgrid
+# Related work: panio, labgrid and Jumpstarter
 
-> Where panio sits relative to the closest existing tool, **labgrid** (Pengutronix), and
-> why panio exists alongside it. labgrid is the most relevant point of comparison because it
-> occupies the **same layer** panio does: a Python device-control abstraction that sits
-> *under* a test framework and does **not** produce verdicts itself.
+> Where panio sits relative to the two closest existing tools, **labgrid** (Pengutronix) and
+> **Jumpstarter** (jumpstarter-dev), and why panio exists alongside them. Both occupy the
+> **same layer** panio does: a device-control abstraction that sits *under* a test framework
+> and does **not** produce verdicts itself.
 >
 > labgrid facts below are from the project's canonical sources (README/`doc/*.rst` on the
 > `master` branch, the v25.0 release notes, and CHANGES) verified May 2026; `readthedocs.io`
 > blocked automated fetch, so a few specifics reflect `master` rather than the exact v25.0.1
-> tag. Where a claim was not confirmable it is flagged. See [`design.md`](design.md) and
+> tag. Where a claim was not confirmable it is flagged.
+>
+> Jumpstarter facts are from its repository's `main` branch (docs, driver READMEs and source),
+> read December 2026, when the latest release was v0.9.0. Nothing was installed or run. "Not
+> found" means a search of that repository turned up nothing, not that it is proven absent.
+>
+> See [`design.md`](design.md) and
 > [`gap-analysis.md`](gap-analysis.md) for panio's CI device-control design that this
 > comparison informs.
 
@@ -16,26 +22,31 @@
 
 **labgrid is the mature, broad, distributed board-farm standard. panio is a focused,
 agent-first tool, with no central server, and with capabilities labgrid deliberately does not
-have (on-device OCR, HID injection, macOS support).** They agree on the fundamentals — and labgrid's design
-choices independently *validate* the direction of panio's CI-integration work (raw-socket
+have (on-device OCR, HID injection, macOS support).** They agree on the fundamentals — and
+labgrid's design choices independently *validate* the direction of panio's CI-integration work (raw-socket
 serial, discrete power verbs, a driver/protocol abstraction). Panio's reason to exist is not
 to out-feature labgrid on hardware drivers; it is to serve the **single-target,
 agent-in-the-loop bring-up** niche that labgrid under-serves.
 
+**Jumpstarter overlaps panio more than labgrid does.** It has an MCP server for agents, HDMI
+capture with keyboard and mouse, macOS hosts, and a local mode with no server. What panio has
+that was not found there is built-in screen OCR, one-command netboot, and a timestamped serial
+evidence log. See [Jumpstarter](#jumpstarter).
+
 ## At a glance
 
-| | **panio** | **labgrid** |
-|---|---|---|
-| Origin / maintainer | Personal project (C. Galloway), 2026 | Pengutronix, since 2016; widely used in industry |
-| License / language | Apache-2.0; Python + Rust + Swift | LGPL-2.1; Python |
-| Layer | Device-control "wrangling" layer | Device-control / hardware-abstraction layer (explicitly *not* a test framework) |
-| Produces verdicts? | No (by design) | No — pytest produces them |
-| Topology | **One or more control hosts, SSH-driven** from one [lab file](../../distributed-control.md); no central server | **Distributed**: coordinator + exporter(s) + client(s) |
-| Transport | Plain SSH + per-daemon HTTP/WebSocket | **gRPC** (since v25.0, May 2025; previously crossbar/WAMP) + direct client→exporter SSH for the data plane |
-| Multi-user | Optional per-target [**leases**](../../leases.md): one holder at a time, time-limited; no queue or bookings | Coordinator-enforced **places**: acquire/lock + reservations |
-| Host OS | **macOS + Linux** | **Linux only** (Debian; exporter requires `ser2net`) |
-| Driver breadth | ~5 subsystems, hand-built | **Dozens** of drivers (power/serial/boot/flash/JTAG/mux/instrumentation) |
-| Primary use | AI agent over SSH; interactive bring-up | pytest plugin; board farms / CI |
+| | **panio** | **labgrid** | **Jumpstarter** |
+|---|---|---|---|
+| Origin / maintainer | Personal project (C. Galloway), 2026 | Pengutronix, since 2016; widely used in industry | Red Hat and Hyundai engineers, among others; presented at FOSDEM 2024 |
+| License / language | Apache-2.0; Python + Rust + Swift | LGPL-2.1; Python | Apache-2.0; mostly Python and Go |
+| Layer | Device-control "wrangling" layer | Device-control / hardware-abstraction layer (explicitly *not* a test framework) | Device-control / hardware-abstraction layer, for real and virtual devices |
+| Produces verdicts? | No (by design) | No — pytest produces them | No — pytest or shell scripts produce them |
+| Topology | **One or more control hosts, SSH-driven** from one [lab file](../../distributed-control.md); no central server | **Distributed**: coordinator + exporter(s) + client(s) | **Local** (one machine), **direct** (client to one exporter), or **distributed** (a controller and router in Kubernetes) |
+| Transport | Plain SSH + per-daemon HTTP/WebSocket | **gRPC** (since v25.0, May 2025; previously crossbar/WAMP) + direct client→exporter SSH for the data plane | **gRPC** throughout; in distributed mode exporters dial out, so lab hosts need no inbound access or SSH accounts |
+| Multi-user | Optional per-target [**leases**](../../leases.md): one holder at a time, time-limited; no queue or bookings | Coordinator-enforced **places**: acquire/lock + reservations | Controller-enforced **leases** with sign-on, access policies, sharing and scheduled starts; distributed mode only |
+| Host OS | **macOS, Linux and Windows** (netboot untested on Windows) | **Linux only** (Debian; exporter requires `ser2net`) | **Linux + macOS**; some drivers need a specific OS |
+| Driver breadth | ~5 subsystems, hand-built | **Dozens** of drivers (power/serial/boot/flash/JTAG/mux/instrumentation) | **60+** drivers, including CAN, flashers, debug probes, phones and emulators |
+| Primary use | AI agent over SSH; interactive bring-up | pytest plugin; board farms / CI | Shared labs, pytest and CI; also AI agents over MCP |
 
 ## Architecture & philosophy
 
@@ -59,7 +70,7 @@ the abstraction is the right call.
 
 ## Sharing boards between users
 
-Both tools can keep two people, or two agents, from driving one board at the same time. They
+All three tools can keep two people, or two agents, from driving one board at the same time. They
 differ in who enforces it and in how much scheduling they do.
 
 - **panio: leases.** `panio lease acquire` reserves a whole target and prints a token. Whoever
@@ -73,6 +84,10 @@ differ in who enforces it and in how much scheduling they do.
     - Leases are opt-in. A target can be set to need one (`lease_required`).
 - **labgrid: places.** The coordinator records who has acquired each place, and clients can
   queue for one with a reservation.
+- **Jumpstarter: leases.** The controller grants a client exclusive use of an exporter that
+  matches a label selector. A lease can start at a set time and be shared with other clients.
+  Access policies decide who may lease what, and for how long. This needs the Kubernetes-based
+  distributed mode; direct mode has no leases.
 
 What panio's leases do not do:
 
@@ -109,9 +124,49 @@ See [target leases](../../leases.md) for the full behavior.
 - **HID injection** — **panio only.** labgrid's `HIDRelay` is relay control, not keyboard/mouse
   emulation. panio's KB2040 two-board HID-injection rig is a capability labgrid does not offer.
 
+## Jumpstarter
+
+[Jumpstarter](https://github.com/jumpstarter-dev/jumpstarter) is a framework for testing on real
+and virtual hardware. An **exporter** on the machine wired to the board loads **drivers** and
+serves them over gRPC; a **client** (the `jmp` command, Python, or an agent) uses them. One of its
+authors says it was [inspired by labgrid](https://ajo.es/?p=109), with a different focus on
+security: clients never need SSH access to an exporter.
+
+**Where it overlaps panio**
+
+- **Agents.** `jmp mcp serve` gives an agent tools to lease a device, connect, and run the same
+  commands a person would.
+- **Screen, keyboard and mouse.** Its NanoKVM-USB driver captures HDMI and sends keyboard and
+  mouse input over USB, with an optional VNC server. panio drives the same device.
+- **Serial and power.** Shared consoles with read-only observers, and drivers for network PDUs,
+  smart plugs, relays and USB hubs.
+- **No server for one bench.** Local mode runs the exporter inside the `jmp` process.
+
+**What it has that panio doesn't**
+
+- Many more drivers, including CAN, SD-card muxes, flashers, debug probes, and virtual devices
+  such as QEMU.
+- Sharing across teams with real access control: sign-on, access policies, and leases with
+  scheduled starts.
+- A Python client API for tests.
+
+**What panio has that was not found there**
+
+- **Built-in OCR** of the target's screen. Jumpstarter returns images.
+- **One-command netboot** (DHCP + TFTP + HTTP). Jumpstarter has separate TFTP, HTTP and DHCP
+  drivers, and its flashers boot boards from U-Boot over TFTP, but no equivalent of
+  `panio netboot start` was found.
+- **A timestamped serial evidence log.** Jumpstarter can log a console to a file and replays
+  recent output to a new observer.
+- **Leases without a cluster.** panio's work over plain SSH; Jumpstarter's need its controller.
+
+**Which to use.** For a lab shared by several teams, or tests that must run the same on real and
+virtual devices, Jumpstarter is the better fit. For one bench where an agent brings a board up from
+netboot and reads its screen, panio does more with less setup.
+
 ## CI / orchestration
 
-Both are device-control layers beneath a verdict producer. labgrid is **complementary to LAVA**
+labgrid and panio are both device-control layers beneath a verdict producer. labgrid is **complementary to LAVA**
 (not a replacement) — strong on complex hardware LAVA struggles with, and uniquely lets the
 *same* boards serve interactive development and CI; results come from its mature **pytest
 plugin** (JUnit/HTML output). A third-party "FC" framework coordinator even lets LAVA and labgrid
@@ -120,26 +175,30 @@ botanist device-config) is still **in design** (see [`design.md`](design.md)). N
 labgrid↔Fuchsia/botanist relationship surfaced in the sources — that integration is open water
 panio is heading into.
 
-## Why panio (alongside labgrid)
+## Why panio (alongside labgrid and Jumpstarter)
 
-Panio is not trying to replace labgrid or beat it on driver breadth. Its reasons to exist:
+Panio is not trying to replace either tool or beat them on driver breadth. Being usable by an agent
+is no longer enough to set it apart, since Jumpstarter ships an MCP server. Its reasons to exist:
 
 1. **Agent-first ergonomics.** Designed to be driven by an AI agent over SSH for iterative
    bring-up, with machine-readable serial capture (timestamped, sequence-numbered JSONL) and
-   OCR feedback loops — not primarily a pytest fixture library.
+   OCR feedback loops — not primarily a pytest fixture library. The combination matters more than
+   any one part: netboot, serial, power, screen text and input in one tool.
 2. **Capabilities labgrid lacks:** on-device **OCR** of the screen, a **USB-HID injection** rig
    (real keyboard/mouse emulation), and a combined **video+serial dashboard** for the human/agent
-   in the loop.
+   in the loop. Jumpstarter has the HID injection but not, as far as was found, the OCR.
 3. **Zero infrastructure.** No coordinator/exporter/client to stand up; one wired
    control host and you're going, and more hosts are entries in the lab file. Lower friction for
-   one board than labgrid's distributed model.
-4. **macOS support.** labgrid's exporter is Linux/Debian-only; panio runs first-class on macOS
-   (as well as Linux), which matters for developers on Mac workstations doing bring-up.
+   one board than labgrid's distributed model. Jumpstarter's local and direct modes are similarly
+   light, but without leases.
+4. **macOS and Windows support.** labgrid's exporter is Linux/Debian-only; panio runs on macOS and
+   Windows as well as Linux, which matters for developers doing bring-up from their own
+   workstation. Jumpstarter also runs on macOS.
 
 The counterpoint: for a **large board farm with many users**, where people queue for boards and a
-central service tracks them, labgrid is the right tool today and panio is not trying to be.
-Leases cover a smaller case: a few people or agents sharing a few boards. Panio should lean into
-the single-target, agent-in-the-loop niche labgrid under-serves.
+central service tracks them, labgrid or Jumpstarter is the right tool today and panio is not
+trying to be. Leases cover a smaller case: a few people or agents sharing a few boards. Panio
+should lean into the single-target, agent-in-the-loop niche.
 
 ## Open strategic question
 
