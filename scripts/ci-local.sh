@@ -130,7 +130,7 @@ echo "### [setup] strip doc-only files (scripts/ci-doc-only.sh)"
 declare -A RES
 
 # Go: the jetkvm helper is not a Cargo crate. Needs Go >= the version in
-# jetkvm/go.mod; a distro golang-go is usually too old, so install the
+# helpers/jetkvm/go.mod; a distro golang-go is usually too old, so install the
 # official tarball under $HOME when `go` is missing.
 ensure_go () {
   if command -v go >/dev/null 2>&1; then return 0; fi
@@ -186,22 +186,22 @@ crate_job () {
 }
 
 crate_job "cli"        "cli"        "cargo test"
-crate_job "serialcap"  "serialcap"  "cargo test"
-crate_job "netbootd"   "netbootd"   "cargo test"
-crate_job "hdmicap"    "hdmicap"    "cargo build"
-crate_job "cambrionix" "cambrionix" "cargo test"
-crate_job "dsdrelay"   "dsdrelay"   "cargo test"
-crate_job "dsdble"     "dsdble"     "cargo test"
-crate_job "phidget"    "phidget"    "cargo test"
-crate_job "usbtoggle"  "usbtoggle"  "cargo test"
-crate_job "ch9329"     "ch9329"     "cargo test"
-crate_job "hidrig"     "hidrig"     "cargo test"
-crate_job "shellyplug" "shellyplug" "cargo test"
-crate_job "kasaplug"   "kasaplug"   "cargo test"
-crate_job "switchport" "switchport" "cargo test"
-crate_job "amt"        "amt"        "cargo test"
+crate_job "serialcap"  "helpers/serialcap"  "cargo test"
+crate_job "netbootd"   "helpers/netbootd"   "cargo test"
+crate_job "hdmicap"    "helpers/hdmicap"    "cargo build"
+crate_job "cambrionix" "helpers/cambrionix" "cargo test"
+crate_job "dsdrelay"   "helpers/dsdrelay"   "cargo test"
+crate_job "dsdble"     "helpers/dsdble"     "cargo test"
+crate_job "phidget"    "helpers/phidget"    "cargo test"
+crate_job "usbtoggle"  "helpers/usbtoggle"  "cargo test"
+crate_job "ch9329"     "helpers/ch9329"     "cargo test"
+crate_job "hidrig"     "helpers/hidrig"     "cargo test"
+crate_job "shellyplug" "helpers/shellyplug" "cargo test"
+crate_job "kasaplug"   "helpers/kasaplug"   "cargo test"
+crate_job "switchport" "helpers/switchport" "cargo test"
+crate_job "amt"        "helpers/amt"        "cargo test"
 crate_job "secret"     "secret"     "cargo test"
-go_job    "jetkvm"     "jetkvm"
+go_job    "jetkvm"     "helpers/jetkvm"
 
 echo
 echo "########## LOCAL CI SUMMARY ##########"

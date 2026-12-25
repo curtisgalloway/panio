@@ -83,7 +83,7 @@ subprocess**, so `ffmpeg` must be installed on the control host (on `PATH`,
 in a common Homebrew or `/usr` location, or named with `serve --ffmpeg PATH`
 in the hid `--cmd`). Without it HID still works and video reports the reason.
 Decoding runs only while `hdmicap` is attached. Details:
-[jetkvm/README.md](https://github.com/curtisgalloway/panio/blob/main/jetkvm/README.md).
+[helpers/jetkvm/README.md](https://github.com/curtisgalloway/panio/blob/main/helpers/jetkvm/README.md).
 
 ### Caveats
 
@@ -390,7 +390,7 @@ source.
 
 `panio setup` installs the platform's helper into the private libexec dir:
 
-- **macOS:** compiles `ocr/visionocr.swift` with `swiftc`
+- **macOS:** compiles `helpers/ocr/visionocr.swift` with `swiftc`
   (`~/.local/libexec/panio/bin/visionocr`).
 - **Linux:** installs `linuxocr`, which shells out to Tesseract
   (`apt-get install tesseract-ocr`; Pillow is optional, for preprocessing).

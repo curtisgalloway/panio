@@ -388,7 +388,7 @@ Blocked, not merely pending — each needs something this bench cannot supply:
 
 ## Integration sketch
 
-- The CH9329 `hid` backend (the `ch9329/` helper crate,
+- The CH9329 `hid` backend (the `helpers/ch9329/` helper crate,
   [clean-room spec](ch9329-spec.md)) has shipped; add RTS hardware reset as
   its recovery verb (OTF-2). The reset is now characterized — pulse RTS low
   for ≥ 50 ms, then wait ≥ 800 ms for the ~700 ms boot before the first

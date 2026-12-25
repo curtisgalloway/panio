@@ -39,7 +39,7 @@ purpose = "Shelly local HTTP API."
 
 [[urls]]
 host = "schemas.xmlsoap.org"
-paths = ["amt/src/*.rs"]
+paths = ["helpers/amt/src/*.rs"]
 reason = "XML namespace."
 """
 
@@ -92,9 +92,9 @@ def repo(tmp_path):
     git(tmp_path, "config", "user.name", "test")
     write(tmp_path, "scripts/privacy-allowlist.toml", ALLOWLIST)
     write(tmp_path, "docs/privacy-details.md", POLICY)
-    write(tmp_path, "shellyplug/Cargo.toml", CARGO_TOML)
-    write(tmp_path, "shellyplug/Cargo.lock", CARGO_LOCK)
-    write(tmp_path, "shellyplug/src/main.rs", MAIN_RS)
+    write(tmp_path, "helpers/shellyplug/Cargo.toml", CARGO_TOML)
+    write(tmp_path, "helpers/shellyplug/Cargo.lock", CARGO_LOCK)
+    write(tmp_path, "helpers/shellyplug/src/main.rs", MAIN_RS)
     write(tmp_path, "mkdocs.yml", "site_name: Panio\n")
     return tmp_path
 
@@ -133,7 +133,7 @@ def test_baseline_passes(repo):
 def test_transitive_telemetry_crate_fails(repo):
     write(
         repo,
-        "shellyplug/Cargo.lock",
+        "helpers/shellyplug/Cargo.lock",
         CARGO_LOCK + '\n[[package]]\nname = "sentry-core"\nversion = "0.1.0"\n',
     )
     assert_fails(repo, "telemetry")
@@ -142,7 +142,7 @@ def test_transitive_telemetry_crate_fails(repo):
 def test_self_update_crate_fails(repo):
     write(
         repo,
-        "shellyplug/Cargo.lock",
+        "helpers/shellyplug/Cargo.lock",
         CARGO_LOCK + '\n[[package]]\nname = "self_update"\nversion = "0.1.0"\n',
     )
     assert_fails(repo, "telemetry")
@@ -151,7 +151,7 @@ def test_self_update_crate_fails(repo):
 def test_python_telemetry_package_fails(repo):
     write(
         repo,
-        "zigplug/uv.lock",
+        "helpers/zigplug/uv.lock",
         'version = 1\n\n[[package]]\nname = "posthog"\nversion = "3.0.0"\n',
     )
     assert_fails(repo, "telemetry")
@@ -160,7 +160,7 @@ def test_python_telemetry_package_fails(repo):
 def test_go_telemetry_module_fails(repo):
     write(
         repo,
-        "jetkvm/go.sum",
+        "helpers/jetkvm/go.sum",
         "go.opentelemetry.io/otel v1.0.0 h1:abc=\n",
     )
     assert_fails(repo, "telemetry")
@@ -171,7 +171,7 @@ def test_similar_name_passes(repo):
     # merely contains "sentry" after the start.
     write(
         repo,
-        "shellyplug/Cargo.lock",
+        "helpers/shellyplug/Cargo.lock",
         CARGO_LOCK + '\n[[package]]\nname = "presentry"\nversion = "0.1.0"\n',
     )
     assert_passes(repo)
@@ -202,14 +202,14 @@ def test_mkdocs_analytics_fails(repo):
 
 
 def test_unlisted_network_crate_fails(repo):
-    write(repo, "shellyplug/Cargo.toml", CARGO_TOML + 'reqwest = "0.12"\n')
+    write(repo, "helpers/shellyplug/Cargo.toml", CARGO_TOML + 'reqwest = "0.12"\n')
     assert_fails(repo, "network")
 
 
 def test_renamed_network_crate_fails(repo):
     write(
         repo,
-        "shellyplug/Cargo.toml",
+        "helpers/shellyplug/Cargo.toml",
         CARGO_TOML + 'http = { package = "reqwest", version = "0.12" }\n',
     )
     assert_fails(repo, "network")
@@ -218,33 +218,33 @@ def test_renamed_network_crate_fails(repo):
 def test_new_helper_with_network_fails(repo):
     write(
         repo,
-        "newplug/Cargo.toml",
+        "helpers/newplug/Cargo.toml",
         '[package]\nname = "newplug"\n\n[dependencies]\nureq = "2"\n',
     )
     assert_fails(repo, "network")
 
 
 def test_std_net_in_shipped_code_fails(repo):
-    write(repo, "kasaplug/src/main.rs", "use std::net::TcpStream;\n")
+    write(repo, "helpers/kasaplug/src/main.rs", "use std::net::TcpStream;\n")
     assert_fails(repo, "network")
 
 
 def test_std_net_in_unit_tests_passes(repo):
     write(
         repo,
-        "shellyplug/src/rpc.rs",
+        "helpers/shellyplug/src/rpc.rs",
         "fn f() {}\n\n#[cfg(test)]\nmod tests {\n    use std::net::TcpListener;\n}\n",
     )
     assert_passes(repo)
 
 
 def test_go_net_http_import_fails(repo):
-    write(repo, "jetkvm/main.go", 'package main\n\nimport (\n\t"net/http"\n)\n')
+    write(repo, "helpers/jetkvm/main.go", 'package main\n\nimport (\n\t"net/http"\n)\n')
     assert_fails(repo, "network")
 
 
 def test_python_urllib_fails(repo):
-    write(repo, "zigplug/src/zigplug/cli.py", "import urllib.request\n")
+    write(repo, "helpers/zigplug/src/zigplug/cli.py", "import urllib.request\n")
     assert_fails(repo, "network")
 
 
@@ -254,7 +254,7 @@ def test_listed_component_missing_from_policy_fails(repo):
 
 
 def test_network_in_test_dir_passes(repo):
-    write(repo, "shellyplug/tests/live.rs", "use std::net::TcpListener;\n")
+    write(repo, "helpers/shellyplug/tests/live.rs", "use std::net::TcpListener;\n")
     assert_passes(repo)
 
 
@@ -264,7 +264,7 @@ def test_network_in_test_dir_passes(repo):
 def test_public_url_in_shipped_code_fails(repo):
     write(
         repo,
-        "shellyplug/src/update.rs",
+        "helpers/shellyplug/src/update.rs",
         'const URL: &str = "https://api.github.com/repos/x/y/releases";\n',
     )
     assert_fails(repo, "urls")
@@ -275,7 +275,7 @@ def test_public_url_in_shipped_code_fails(repo):
 )
 def test_public_ice_server_fails(repo, url):
     # pion takes ICE servers as "stun:host:port", with no "//".
-    write(repo, "jetkvm/ice.go", f'package main\n\nvar s = "{url}"\n')
+    write(repo, "helpers/jetkvm/ice.go", f'package main\n\nvar s = "{url}"\n')
     if "example.net" in url:
         assert_passes(repo)
     else:
@@ -298,14 +298,14 @@ def test_public_ice_server_fails(repo, url):
     ],
 )
 def test_local_and_documentation_hosts_pass(repo, host):
-    write(repo, "shellyplug/src/doc.rs", f'const U: &str = "http://{host}/x";\n')
+    write(repo, "helpers/shellyplug/src/doc.rs", f'const U: &str = "http://{host}/x";\n')
     assert_passes(repo)
 
 
 def test_url_in_comment_passes(repo):
     write(
         repo,
-        "shellyplug/src/doc.rs",
+        "helpers/shellyplug/src/doc.rs",
         "//! Protocol: <https://shelly-api-docs.shelly.cloud/gen2/>\n"
         "// see https://github.com/foo/bar\n",
     )
@@ -319,9 +319,9 @@ def test_url_in_tooling_passes(repo):
 
 def test_allowlisted_url_passes_only_in_its_paths(repo):
     line = 'const NS: &str = "http://schemas.xmlsoap.org/ws/2004/08/addressing";\n'
-    write(repo, "amt/src/rpc.rs", line)
+    write(repo, "helpers/amt/src/rpc.rs", line)
     assert_passes(repo)
-    write(repo, "shellyplug/src/rpc.rs", line)
+    write(repo, "helpers/shellyplug/src/rpc.rs", line)
     assert_fails(repo, "urls")
 
 
@@ -331,7 +331,7 @@ def test_allowlisted_url_passes_only_in_its_paths(repo):
 def test_wildcard_bind_fails(repo):
     write(
         repo,
-        "shellyplug/src/serve.rs",
+        "helpers/shellyplug/src/serve.rs",
         'fn f() { let _ = std::net::TcpListener::bind("0.0.0.0:0"); }\n',
     )
     write(
@@ -345,7 +345,7 @@ def test_wildcard_bind_fails(repo):
 def test_unspecified_bind_fails(repo):
     write(
         repo,
-        "jetkvm/serve.go",
+        "helpers/jetkvm/serve.go",
         'package main\n\nfunc f() { http.ListenAndServe(":8080", nil) }\n',
     )
     assert_fails(repo, "listen")
@@ -354,7 +354,7 @@ def test_unspecified_bind_fails(repo):
 def test_listen_all_component_passes(repo):
     write(
         repo,
-        "netbootd/src/http.rs",
+        "helpers/netbootd/src/http.rs",
         "fn f() { let a = SocketAddr::new(Ipv4Addr::UNSPECIFIED.into(), 80); }\n",
     )
     write(

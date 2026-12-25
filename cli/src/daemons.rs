@@ -347,8 +347,8 @@ pub fn runtime_root() -> PathBuf {
 /// Stable per-user runtime base: `<root>/panio-<uid>`, identical in every
 /// environment of the same user. The per-uid namespace and its 0700 ownership
 /// check (see [`ensure_runtime_dir`]) are always applied beneath the root.
-/// Keep in sync with `runtime_dir()` in hdmicap/src/daemon.rs and
-/// serialcap/src/daemon.rs.
+/// Keep in sync with `runtime_dir()` in helpers/hdmicap/src/daemon.rs and
+/// helpers/serialcap/src/daemon.rs.
 fn runtime_base() -> PathBuf {
     let uid = crate::platform::current_uid();
     runtime_root().join(format!("panio-{uid}"))

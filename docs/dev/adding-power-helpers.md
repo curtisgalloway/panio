@@ -13,15 +13,15 @@ Shipped examples:
 
 | Helper | Language | Controls |
 |---|---|---|
-| [`cambrionix/`](https://github.com/curtisgalloway/panio/tree/main/cambrionix) | Rust | Cambrionix USB hubs, over the hub's control UART (serial port) |
-| [`dsdrelay/`](https://github.com/curtisgalloway/panio/tree/main/dsdrelay) | Rust | DSD TECH USB serial AT relay boards (CP2102N, 9600 8N1), NC wiring |
-| [`dsdble/`](https://github.com/curtisgalloway/panio/tree/main/dsdble) | Rust | DSD TECH Bluetooth LE relay boards (btleplug), NC wiring, write-only: `state` always fails |
-| [`phidget/`](https://github.com/curtisgalloway/panio/tree/main/phidget) | Rust | Phidgets VINT relay modules (REL1100) through a HUB0002, over raw USB (nusb), normally-open wiring, write-only: `state` always fails |
-| [`usbtoggle/`](https://github.com/curtisgalloway/panio/tree/main/usbtoggle) | Rust | Not a power helper: a `usb` channel helper (`usb host|target|state`) that presses a USB sharing switch's button through any relay and verifies by probing the peripheral with nusb |
-| [`shellyplug/`](https://github.com/curtisgalloway/panio/tree/main/shellyplug) | Rust | Shelly Gen2+ plugs, over their local HTTP RPC |
-| [`kasaplug/`](https://github.com/curtisgalloway/panio/tree/main/kasaplug) | Rust | TP-Link Kasa plugs and power strips, over their legacy local protocol (TCP 9999) |
-| [`switchport/`](https://github.com/curtisgalloway/panio/tree/main/switchport) | Rust | Managed-switch port link/PoE (TP-Link Easy Smart, SNMP): a *link* helper, see below |
-| [`zigplug/`](https://github.com/curtisgalloway/panio/tree/main/zigplug) | Python | Zigbee smart plugs, via a CC2652 coordinator dongle |
+| [`helpers/cambrionix/`](https://github.com/curtisgalloway/panio/tree/main/helpers/cambrionix) | Rust | Cambrionix USB hubs, over the hub's control UART (serial port) |
+| [`helpers/dsdrelay/`](https://github.com/curtisgalloway/panio/tree/main/helpers/dsdrelay) | Rust | DSD TECH USB serial AT relay boards (CP2102N, 9600 8N1), NC wiring |
+| [`helpers/dsdble/`](https://github.com/curtisgalloway/panio/tree/main/helpers/dsdble) | Rust | DSD TECH Bluetooth LE relay boards (btleplug), NC wiring, write-only: `state` always fails |
+| [`helpers/phidget/`](https://github.com/curtisgalloway/panio/tree/main/helpers/phidget) | Rust | Phidgets VINT relay modules (REL1100) through a HUB0002, over raw USB (nusb), normally-open wiring, write-only: `state` always fails |
+| [`helpers/usbtoggle/`](https://github.com/curtisgalloway/panio/tree/main/helpers/usbtoggle) | Rust | Not a power helper: a `usb` channel helper (`usb host|target|state`) that presses a USB sharing switch's button through any relay and verifies by probing the peripheral with nusb |
+| [`helpers/shellyplug/`](https://github.com/curtisgalloway/panio/tree/main/helpers/shellyplug) | Rust | Shelly Gen2+ plugs, over their local HTTP RPC |
+| [`helpers/kasaplug/`](https://github.com/curtisgalloway/panio/tree/main/helpers/kasaplug) | Rust | TP-Link Kasa plugs and power strips, over their legacy local protocol (TCP 9999) |
+| [`helpers/switchport/`](https://github.com/curtisgalloway/panio/tree/main/helpers/switchport) | Rust | Managed-switch port link/PoE (TP-Link Easy Smart, SNMP): a *link* helper, see below |
+| [`helpers/zigplug/`](https://github.com/curtisgalloway/panio/tree/main/helpers/zigplug) | Python | Zigbee smart plugs, via a CC2652 coordinator dongle |
 
 ---
 
@@ -69,12 +69,12 @@ The environment the helper must tolerate:
   On failure, print to stderr and exit non-zero.
 - **Secrets come from the `secret` crate, never a flag's value or the lab
   file.** A helper that needs a password or token `X` depends on
-  `secret = { path = "../secret" }`, declares a `secret::Spec` naming env `X`
+  `secret = { path = "../../secret" }`, declares a `secret::Spec` naming env `X`
   and its flags `--x-file` / `--x-command`, and calls `secret::require` (or
   `secret::resolve` for an optional one). The first source set wins, in the
   order env, file, command; a hook can then carry its own source and needs
   nothing in the environment. Map a `secret::NotConfigured` error to exit 3
-  (`secret::is_not_configured`), as `amt/src/main.rs` does: retrying will not
+  (`secret::is_not_configured`), as `helpers/amt/src/main.rs` does: retrying will not
   fix a missing file. See [power.md](../power.md#credentials).
 
 ## 2. Helper CLI conventions
@@ -213,31 +213,31 @@ implementations, including lazy migration from a pre-API path.
 
 **Rust helper (the `cambrionix` pattern):**
 
-1. `cargo new <helper> --bin` at the repo root; Apache 2.0 headers; `clap`
+1. `cargo new helpers/<helper> --bin` from the repo root; Apache 2.0 headers; `clap`
    (derive) + `anyhow` + whatever transport crate (`serialport`, `ureq`).
 2. `main.rs` = CLI surface + command logic; `proto.rs` = transport/protocol.
-3. Add the crate name to `CRATES` in [`Makefile`](https://github.com/curtisgalloway/panio/blob/main/Makefile) **and** to
-   `HELPER_CRATES` in `cli/src/setup.rs` so `make install` / `panio setup`
+3. Add `helpers/<helper>` to `CRATES` in [`Makefile`](https://github.com/curtisgalloway/panio/blob/main/Makefile) **and** the crate
+   name to `HELPER_CRATES` in `cli/src/setup.rs` so `make install` / `panio setup`
    build and install it into the libexec dir (`cargo install --root`).
 4. Give it a CI job (`.github/workflows/ci.yml`) and a `crate_job` line in
    `scripts/ci-local.sh`; `scripts/ci-coverage-check.sh` enforces both.
 
 **Python helper (the `zigplug` pattern):**
 
-1. New top-level dir with its own `pyproject.toml` (a uv project, **not** part
+1. New dir under `helpers/` with its own `pyproject.toml` (a uv project, **not** part
    of the root legacy package): `[tool.uv] package = true`,
    `[project.scripts] <helper> = "<pkg>._cli:app"`, src layout, typer CLI.
 2. Wrap async device libraries with one `asyncio.run()` per subcommand. Map
    library exceptions to one-line errors; a traceback in hook output looks
    like panio breakage.
 3. Add an install block to `cli/src/setup.rs` following zigplug's: probe for
-   `uv`, run `uv tool install --force <repo>/<helper>` with
+   `uv`, run `uv tool install --force <repo>/helpers/<helper>` with
    `UV_TOOL_BIN_DIR` set to the libexec dir, and skip with a note when uv is
    missing.
    Mention it in the Makefile header comment.
 
 Either way, **install the helper before testing hooks** (`panio setup`, or
-`cargo install --path <helper> --root ~/.local/libexec/panio` for a
+`cargo install --path helpers/<helper> --root ~/.local/libexec/panio` for a
 one-off); panio runs installed binaries, not checkouts.
 
 ## 4. Hardware verification ladder
@@ -292,7 +292,7 @@ Assistant example in [power.md](../power.md)).
       binary (v0.1.13 shipped without `amt` this way).
 - [ ] `packaging/nfpm.yaml` — the helper list in the package description
 - [ ] `.github/workflows/ci.yml` — a job for the new crate
-      (`working-directory: <crate>`; copy an existing crate job) **and** a
+      (`working-directory: helpers/<crate>`; copy an existing crate job) **and** a
       matching `crate_job` line in `scripts/ci-local.sh`. The `coverage` job
       (`scripts/ci-coverage-check.sh`) fails until both exist, or if the
       `Makefile`, release `HELPERS`, or `HELPER_CRATES` lists omit the crate.
@@ -342,4 +342,4 @@ panio netboot set -t <target> \
 admin-up the interface and run `link_up_cmd` before raising the host IP. Its safety
 rules (refuse to disable the port the helper itself reaches the switch
 through, identity pinning, read-back, opt-in link wait with `--wait-link`) are
-in `switchport/AGENTS.md`; any future link helper should keep them.
+in `helpers/switchport/AGENTS.md`; any future link helper should keep them.

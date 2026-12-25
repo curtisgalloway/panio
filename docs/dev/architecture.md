@@ -322,13 +322,13 @@ the current frame as PNG/MJPEG plus the dashboard over HTTP. `panio video read` 
 `.fast`/lowered min text height).
 
 A video channel can instead name a **network RFB source** (`rfb+hid:` or `rfb://HOST:PORT`).
-`hdmicap`'s RFB client (`hdmicap/src/rfb.rs`) then feeds the same warm-frame pipeline, so `/snapshot`,
+`hdmicap`'s RFB client (`helpers/hdmicap/src/rfb.rs`) then feeds the same warm-frame pipeline, so `/snapshot`,
 `/ocr` and the dashboard are unchanged. For `rfb+hid:` the source is the target's own hid daemon:
 `jetkvm serve` decodes the JetKVM's H.264 with an `ffmpeg` subprocess and serves RFB at its
 token-authenticated `GET /rfb`; `hdmicap` finds it through the daemon's discovery file. Agents only ever
 get decoded stills. Decisions: [`notes/network-video-rfb.md`](https://github.com/curtisgalloway/panio/blob/main/notes/network-video-rfb.md).
 
-On Linux the capture rate follows demand (`hdmicap/src/demand.rs`): 30 fps while a `/preview`
+On Linux the capture rate follows demand (`helpers/hdmicap/src/demand.rs`): 30 fps while a `/preview`
 is open, a `/snapshot` is waiting for a change or a stable signal, or a pull came in the last
 300 ms; 5 fps otherwise. A `/snapshot` or `/ocr` that finds the warm frame older than 66 ms
 wakes the loop and waits up to 250 ms for a new one, and the V4L2 backend skips queued buffers
@@ -390,10 +390,10 @@ hdmicap **serves the page** and **proxies** the other daemons it needs (#293):
 
 - `panio console` mints a single-use ticket (`POST /ticket`, ~2 min) and opens
   `/?ticket=…&serial=proxy&hid=proxy`. hdmicap trades the ticket for an HttpOnly,
-  `SameSite=Strict` session cookie and redirects to the URL without it (`hdmicap/src/session.rs`).
+  `SameSite=Strict` session cookie and redirects to the URL without it (`helpers/hdmicap/src/session.rs`).
   The cookie stands in for the token only on same-origin requests.
 - The terminal and KVM input go to hdmicap's `/proxy/serial/stream`, `/proxy/serial/interfaces`
-  and `/proxy/hid` (`hdmicap/src/proxy.rs`), which read serialcap's and the hid daemon's
+  and `/proxy/hid` (`helpers/hdmicap/src/proxy.rs`), which read serialcap's and the hid daemon's
   discovery files (paths from `HDMICAP_SERIAL_DISCOVERY` / `HDMICAP_HID_DISCOVERY`, set by
   `video watch`) and connect over loopback with each daemon's own bearer token. The page never
   sees another daemon's token, and a remote console needs one tunnel.

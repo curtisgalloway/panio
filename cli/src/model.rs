@@ -74,7 +74,7 @@ pub const RFB_HID_DEVICE: &str = "rfb+hid:";
 
 /// Whether a `video.device` string names a network RFB source rather than a
 /// capture device. The same prefixes hdmicap's own device parser treats as
-/// network sources (hdmicap/src/rfb.rs `is_rfb_spec`, plus `rfb+hid:`, which
+/// network sources (helpers/hdmicap/src/rfb.rs `is_rfb_spec`, plus `rfb+hid:`, which
 /// only the CLI understands).
 pub fn is_network_device(device: &str) -> bool {
     device == RFB_HID_DEVICE

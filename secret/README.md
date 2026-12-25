@@ -34,5 +34,5 @@ const PASSWORD: secret::Spec = secret::Spec {
 let pw = secret::require(&PASSWORD, &secret::Sources { file, command })?;
 ```
 
-The helper declares the two flags itself (see `amt/src/main.rs`). Used by
+The helper declares the two flags itself (see `helpers/amt/src/main.rs`). Used by
 `amt`; see `docs/dev/adding-power-helpers.md` for the convention.

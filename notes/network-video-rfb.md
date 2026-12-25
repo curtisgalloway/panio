@@ -41,7 +41,7 @@ Ingest and egress are different problems.
    AMT, VMs and BMCs emit RFB. It would also spread lossy change-detection
    noise to every source that could otherwise be lossless.
 3. **RFB as the common network-source format.** Chosen. One RFB client in
-   `hdmicap` (`hdmicap/src/rfb.rs`) covers AMT KVM, VMs, BMCs and PiKVM
+   `hdmicap` (`helpers/hdmicap/src/rfb.rs`) covers AMT KVM, VMs, BMCs and PiKVM
    directly, with no per-device code. The JetKVM is decoded once, inside its
    own helper, and presented as an RFB server.
 

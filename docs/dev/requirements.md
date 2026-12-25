@@ -48,7 +48,7 @@ owner's own need).
 
 | ID | Requirement | Pri | Status | Notes |
 |---|---|---|---|---|
-| NET-1 | Built-in DHCP + TFTP over a direct USB-Ethernet link | M | ☑ | `netbootd/` (Rust engine, default); `192.168.99.1/24` |
+| NET-1 | Built-in DHCP + TFTP over a direct USB-Ethernet link | M | ☑ | `helpers/netbootd/` (Rust engine, default); `192.168.99.1/24` |
 | NET-2 | `netboot start/stop/status`, `tftp-root`, `logs` (filterable, followable) | M | ☑ | `cli/src/netboot.rs` |
 | NET-3 | Bare-link up/down/status for interface testing | M | ☑ | `netif mode link`/`off` + `netif status` (carrier); `netif down-hard` forces a real carrier drop (WoL off + admin-down). Replaced `netboot link-up/down/status` |
 | NET-4 | TFTP root configurable per target (`--tftp-root`) | M | ☑ | required for `netboot start` |
@@ -66,7 +66,7 @@ received bytes and driver-accepted transmitted bytes. See the
 | SER-WAIT | Finite fresh serial acquisition after an epoch/RX boundary, with raw/output caps, complete-row follow and explicit incomplete outcomes | S | ☑ | `serial wait`, MCP `serial_wait`; task verdict stays with the caller (#281) |
 | SER-HEALTH | Read-only configured/active identity, process/port state, epoch, reconnect and RX/TX/capture progress through CLI and MCP | S | ☑ | `serial status`, MCP `serial_status`; task-specific response remains the caller's judgment (#279) |
 | SER-EVIDENCE | Immutable exact-byte receive evidence with original timestamps, epoch/generation cursors, byte caps and explicit retention/fault diagnostics | S | ☑ | `serial evidence`, MCP `serial_evidence`; separate from line/pending view (#280) |
-| SER-A | `serialcap` daemon owns the port exclusively; supervisor fans out reads | M | ☑ | `serialcap/`; lockfile |
+| SER-A | `serialcap` daemon owns the port exclusively; supervisor fans out reads | M | ☑ | `helpers/serialcap/`; lockfile |
 | SER-B | Timestamped rolling JSONL capture log, addressable by seq; rotation | M | ☑ | `capture.rs`; `serial log` |
 | SER-C | Interactive terminal via `tio` (`serial connect`) | M | ☑ | |
 | SER-D | Bidirectional live `/stream` (WebSocket) — read + write-back | M | ☑ | `server.rs` (used by dashboard) |
@@ -86,16 +86,16 @@ received bytes and driver-accepted transmitted bytes. See the
 
 | ID | Requirement | Pri | Status | Notes |
 |---|---|---|---|---|
-| VID-1 | HDMI/USB capture via warm-stream `hdmicap` daemon | M | ☑ | `hdmicap/`; Linux V4L2 + macOS |
+| VID-1 | HDMI/USB capture via warm-stream `hdmicap` daemon | M | ☑ | `helpers/hdmicap/`; Linux V4L2 + macOS |
 | VID-2 | `video watch/preview/shot/read/devices/show/stop`; stable & changed-since capture | M | ☑ | |
-| VID-3 | On-device OCR (`video read`): Apple Vision (macOS), Tesseract (Linux) | S | ☑ | `ocr/` helpers via hdmicap `GET /ocr` (no legacy `--json` flag) |
+| VID-3 | On-device OCR (`video read`): Apple Vision (macOS), Tesseract (Linux) | S | ☑ | `helpers/ocr/` helpers via hdmicap `GET /ocr` (no legacy `--json` flag) |
 | VID-4 | Change detection sensitive enough for small-region edits | C | ☐ | `--changed-since` compares a 64-bit aHash over an 8x8 grid, so a sub-cell change (moved cursor, one BIOS checkbox) reads as "unchanged". Wants an opt-in finer comparison (region-of-interest or a second hash), not a bigger default. Distinct from the `signal` bugs fixed in #103 |
 
 ## 6. HID injection
 
 | ID | Requirement | Pri | Status | Notes |
 |---|---|---|---|---|
-| HID-1 | USB keyboard/mouse injection via KB2040 injector (dual-board "dumb pipe": host composes, control board CDC → I2C1 → target HID) | S | ☑ | `hidrig/` crate (this repo) + [`hidrig-kb2040/firmware/`](https://github.com/curtisgalloway/paniolo-hardware/tree/main/hidrig-kb2040/firmware) (paniolo-hardware repo) |
+| HID-1 | USB keyboard/mouse injection via KB2040 injector (dual-board "dumb pipe": host composes, control board CDC → I2C1 → target HID) | S | ☑ | `helpers/hidrig/` crate (this repo) + [`hidrig-kb2040/firmware/`](https://github.com/curtisgalloway/paniolo-hardware/tree/main/hidrig-kb2040/firmware) (paniolo-hardware repo) |
 | HID-2 | Device-independent HID serial protocol (v1) so other microcontrollers can implement the injector | S | ☑ | `docs/dev/hid-serial-protocol.md` |
 | HID-3 | Generic `hid` lab channel: `panio hid set/rm/send` appends args to an opaque helper cmd | S | ☑ | mirrors power hooks; SSH dispatch |
 | HID-4 | Absolute mouse (`moveabs`, advertised capability) for click-where-you-point | S | ☑ | abs-pointer HID descriptor in firmware |

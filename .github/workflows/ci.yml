@@ -183,14 +183,14 @@ jobs:
   zigplug:
     # The Python power helper: a locked install, Google-style formatting at
     # 88 columns (pyink, configured in pyproject.toml), a byte-compile of the
-    # package, and pytest once zigplug/tests exists.
+    # package, and pytest once helpers/zigplug/tests exists.
     name: zigplug (pyink, compileall, pytest)
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: zigplug
+        working-directory: helpers/zigplug
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Strip doc-only files (enforces the doc-only skip invariant)
@@ -209,12 +209,12 @@ jobs:
           if [ -d tests ]; then
             uv run pytest -q tests
           else
-            echo "zigplug/tests does not exist yet; nothing to run."
+            echo "helpers/zigplug/tests does not exist yet; nothing to run."
           fi
 
   ocr-helpers:
-    # The Python OCR helper (ocr/linuxocr) and its bbox-mapping tests in
-    # ocr/tests. Not a Cargo crate, so ci-coverage-check.sh doesn't see it --
+    # The Python OCR helper (helpers/ocr/linuxocr) and its bbox-mapping tests in
+    # helpers/ocr/tests. Not a Cargo crate, so ci-coverage-check.sh doesn't see it --
     # see the macos job's visionocr self-test step and the windows job's
     # winocr comment for this helper directory's other explicit coverage.
     # No lockfile here (unlike zigplug): the helper has no third-party
@@ -231,7 +231,7 @@ jobs:
         run: bash scripts/ci-doc-only.sh strip
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Test
-        run: uv run --with pytest --with pillow pytest -q ocr/tests
+        run: uv run --with pytest --with pillow pytest -q helpers/ocr/tests
 
   lockfiles:
     # Every committed Cargo.lock must match its Cargo.toml. No crate job builds
@@ -281,7 +281,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: serialcap
+        working-directory: helpers/serialcap
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Strip doc-only files (enforces the doc-only skip invariant)
@@ -295,7 +295,7 @@ jobs:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: serialcap
+          workspaces: helpers/serialcap
       - name: Format check
         run: cargo fmt --check
       - name: Clippy
@@ -344,7 +344,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: netbootd
+        working-directory: helpers/netbootd
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Strip doc-only files (enforces the doc-only skip invariant)
@@ -356,7 +356,7 @@ jobs:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: netbootd
+          workspaces: helpers/netbootd
       - name: Format check
         run: cargo fmt --check
       - name: Clippy
@@ -371,7 +371,7 @@ jobs:
     runs-on: macos-latest
     defaults:
       run:
-        working-directory: netbootd
+        working-directory: helpers/netbootd
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Strip doc-only files (enforces the doc-only skip invariant)
@@ -383,7 +383,7 @@ jobs:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: netbootd
+          workspaces: helpers/netbootd
       - name: Format check
         run: cargo fmt --check
       - name: Clippy
@@ -397,7 +397,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: hdmicap
+        working-directory: helpers/hdmicap
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Strip doc-only files (enforces the doc-only skip invariant)
@@ -411,7 +411,7 @@ jobs:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: hdmicap
+          workspaces: helpers/hdmicap
       - name: Format
         run: cargo fmt --check
       - name: Clippy
@@ -426,7 +426,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: cambrionix
+        working-directory: helpers/cambrionix
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Strip doc-only files (enforces the doc-only skip invariant)
@@ -440,7 +440,7 @@ jobs:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: cambrionix
+          workspaces: helpers/cambrionix
       - name: Format check
         run: cargo fmt --check
       - name: Clippy
@@ -455,7 +455,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: dsdrelay
+        working-directory: helpers/dsdrelay
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Strip doc-only files (enforces the doc-only skip invariant)
@@ -469,7 +469,7 @@ jobs:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: dsdrelay
+          workspaces: helpers/dsdrelay
       - name: Format check
         run: cargo fmt --check
       - name: Clippy
@@ -484,7 +484,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: dsdble
+        working-directory: helpers/dsdble
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Strip doc-only files (enforces the doc-only skip invariant)
@@ -498,7 +498,7 @@ jobs:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: dsdble
+          workspaces: helpers/dsdble
       - name: Format check
         run: cargo fmt --check
       - name: Clippy
@@ -513,7 +513,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: phidget
+        working-directory: helpers/phidget
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Strip doc-only files (enforces the doc-only skip invariant)
@@ -525,7 +525,7 @@ jobs:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: phidget
+          workspaces: helpers/phidget
       - name: Format check
         run: cargo fmt --check
       - name: Clippy
@@ -540,7 +540,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: usbtoggle
+        working-directory: helpers/usbtoggle
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Strip doc-only files (enforces the doc-only skip invariant)
@@ -552,7 +552,7 @@ jobs:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: usbtoggle
+          workspaces: helpers/usbtoggle
       - name: Format check
         run: cargo fmt --check
       - name: Clippy
@@ -567,7 +567,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: ch9329
+        working-directory: helpers/ch9329
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Strip doc-only files (enforces the doc-only skip invariant)
@@ -581,7 +581,7 @@ jobs:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: ch9329
+          workspaces: helpers/ch9329
       - name: Format check
         run: cargo fmt --check
       - name: Clippy
@@ -600,7 +600,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: jetkvm
+        working-directory: helpers/jetkvm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Strip doc-only files (enforces the doc-only skip invariant)
@@ -609,8 +609,8 @@ jobs:
         run: bash scripts/ci-doc-only.sh strip
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: jetkvm/go.mod
-          cache-dependency-path: jetkvm/go.sum
+          go-version-file: helpers/jetkvm/go.mod
+          cache-dependency-path: helpers/jetkvm/go.sum
       - name: Format check
         run: |
           unformatted="$(gofmt -l .)"
@@ -631,7 +631,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: hidrig
+        working-directory: helpers/hidrig
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Strip doc-only files (enforces the doc-only skip invariant)
@@ -645,7 +645,7 @@ jobs:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: hidrig
+          workspaces: helpers/hidrig
       - name: Format check
         run: cargo fmt --check
       - name: Clippy
@@ -660,7 +660,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: shellyplug
+        working-directory: helpers/shellyplug
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Strip doc-only files (enforces the doc-only skip invariant)
@@ -672,7 +672,7 @@ jobs:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: shellyplug
+          workspaces: helpers/shellyplug
       - name: Format check
         run: cargo fmt --check
       - name: Clippy
@@ -687,7 +687,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: kasaplug
+        working-directory: helpers/kasaplug
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Strip doc-only files (enforces the doc-only skip invariant)
@@ -699,7 +699,7 @@ jobs:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: kasaplug
+          workspaces: helpers/kasaplug
       - name: Format check
         run: cargo fmt --check
       - name: Clippy
@@ -714,7 +714,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: switchport
+        working-directory: helpers/switchport
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Strip doc-only files (enforces the doc-only skip invariant)
@@ -726,7 +726,7 @@ jobs:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: switchport
+          workspaces: helpers/switchport
       - name: Format check
         run: cargo fmt --check
       - name: Clippy
@@ -741,7 +741,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: amt
+        working-directory: helpers/amt
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Strip doc-only files (enforces the doc-only skip invariant)
@@ -753,7 +753,7 @@ jobs:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: amt
+          workspaces: helpers/amt
       - name: Format check
         run: cargo fmt --check
       - name: Clippy
@@ -819,25 +819,25 @@ jobs:
         with:
           workspaces: |
             cli
-            hdmicap
-            serialcap
-            netbootd
-            cambrionix
-            dsdrelay
-            dsdble
-            phidget
-            usbtoggle
-            hidrig
-            ch9329
-            shellyplug
-            kasaplug
-            switchport
-            amt
+            helpers/hdmicap
+            helpers/serialcap
+            helpers/netbootd
+            helpers/cambrionix
+            helpers/dsdrelay
+            helpers/dsdble
+            helpers/phidget
+            helpers/usbtoggle
+            helpers/hidrig
+            helpers/ch9329
+            helpers/shellyplug
+            helpers/kasaplug
+            helpers/switchport
+            helpers/amt
             secret
       - name: Format, clippy and test every crate
         shell: pwsh
         run: |
-          $crates = "cli","hdmicap","serialcap","netbootd","cambrionix","dsdrelay","dsdble","phidget","usbtoggle","hidrig","ch9329","shellyplug","kasaplug","switchport","amt","secret"
+          $crates = "cli","helpers/hdmicap","helpers/serialcap","helpers/netbootd","helpers/cambrionix","helpers/dsdrelay","helpers/dsdble","helpers/phidget","helpers/usbtoggle","helpers/hidrig","helpers/ch9329","helpers/shellyplug","helpers/kasaplug","helpers/switchport","helpers/amt","secret"
           $failed = @()
           foreach ($c in $crates) {
             Write-Host "::group::$c"
@@ -873,7 +873,7 @@ jobs:
       # linuxocr/rapidocr and visionocr.
       - name: winocr (fmt, clippy, build, test)
         shell: pwsh
-        working-directory: ocr/winocr
+        working-directory: helpers/ocr/winocr
         run: |
           cargo fmt --check
           if ($LASTEXITCODE -ne 0) { exit 1 }
@@ -904,18 +904,18 @@ jobs:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: hdmicap
+          workspaces: helpers/hdmicap
       - name: Format
-        working-directory: hdmicap
+        working-directory: helpers/hdmicap
         run: cargo fmt --check
       - name: Clippy
-        working-directory: hdmicap
+        working-directory: helpers/hdmicap
         run: cargo clippy --all-targets -- -D warnings
       - name: Build + test hdmicap (AVFoundation capture path)
-        working-directory: hdmicap
+        working-directory: helpers/hdmicap
         run: cargo test
       - name: Compile visionocr (Apple Vision OCR helper)
-        run: swiftc -O -o "$RUNNER_TEMP/visionocr" ocr/visionocr.swift
+        run: swiftc -O -o "$RUNNER_TEMP/visionocr" helpers/ocr/visionocr.swift
       - name: visionocr bbox self-test
         run: '"$RUNNER_TEMP/visionocr" --self-test'
       - name: visionocr help without image input

@@ -73,7 +73,7 @@ Dock by someone who does not currently have a shell open.
 
 ### Finding 1: navigate to the dashboard, never frame it
 
-`hdmicap/src/auth.rs:150` rejects any request whose `Origin` is present and not
+`helpers/hdmicap/src/auth.rs:150` rejects any request whose `Origin` is present and not
 loopback. A Tauri webview's page origin is *not* `http://127.0.0.1:<port>`, so
 every `fetch()` from the app's own window to a daemon would be refused — while
 the MJPEG `<img src>` kept working, because a plain image load sends no
@@ -235,7 +235,7 @@ no daemon changes, no page changes, no new installed binary.
 
 Verified in this session, on this machine and on waldo:
 
-- `hdmicap/src/auth.rs:150` rejects a non-loopback `Origin`; `index()` sets
+- `helpers/hdmicap/src/auth.rs:150` rejects a non-loopback `Origin`; `index()` sets
   `frame-ancestors 'none'` and `X-Frame-Options: DENY`.
 - `cli/` has no `lib.rs`; `panio target list --json` fails with
   `unexpected argument '--json' found`; only two `--json` call sites exist in

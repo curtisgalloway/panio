@@ -56,8 +56,8 @@ To drive a switch someone has already set up, skip the steps below and:
 
 1. **Get the helper.** Try `panio helper switchport --help`. If panio or the
    helper is missing (a release that predates `switchport`), build only this
-   crate, not all of panio: `cargo build --release` in `switchport/` takes
-   about a minute and leaves `switchport/target/release/switchport`.
+   crate, not all of panio: `cargo build --release` in `helpers/switchport/` takes
+   about a minute and leaves `helpers/switchport/target/release/switchport`.
 2. **Find the secret.**
    - D-Link (`--backend snmp`): the read-write community, factory `private`,
      kept in `~/.config/panio/switch-community` by step 8. If that file is
@@ -353,7 +353,7 @@ detects at login which of the two web UIs the switch speaks. The TL-SG205E's
 (at the TP-Link factory default address printed on the label), then give the
 helper the new password; if it is not done, the helper says so and stops. It
 needs the switch's web password, not SNMP. Its protocol facts and
-safety rules are in `switchport/AGENTS.md`; the hook wiring is step 10 with
+safety rules are in `helpers/switchport/AGENTS.md`; the hook wiring is step 10 with
 `--backend easysmart` and `SWITCHPORT_PASSWORD`, `--password-file` or
 `--password-command` in place of the community. This skill has no TP-Link
 setup procedure.
@@ -373,6 +373,6 @@ Measure, on the real hardware, before writing anything down:
    lost after `off`, carrier back after `on`.
 6. Which MIBs are missing (PoE, bridge tables).
 
-If SNMP works, no code is needed: add a section to `switchport/AGENTS.md`, a
+If SNMP works, no code is needed: add a section to `helpers/switchport/AGENTS.md`, a
 row to the supported-switches table in `docs/netif.md`, and a procedure to
-this skill. Otherwise a new backend goes in `switchport/src/`.
+this skill. Otherwise a new backend goes in `helpers/switchport/src/`.
