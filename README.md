@@ -181,20 +181,20 @@ need `--root` so they land in libexec:
 
 ```bash
 cargo install --path ~/src/panio/cli        # if the CLI changed
-cargo install --path ~/src/panio/hdmicap   --root ~/.local/libexec/panio  # if hdmicap changed
-cargo install --path ~/src/panio/serialcap --root ~/.local/libexec/panio  # if serialcap changed
-cargo install --path ~/src/panio/netbootd  --root ~/.local/libexec/panio  # if netbootd changed (re-run `panio setup` to re-setuid the helper on macOS)
-cargo install --path ~/src/panio/cambrionix --root ~/.local/libexec/panio # if cambrionix changed
-cargo install --path ~/src/panio/dsdrelay  --root ~/.local/libexec/panio  # if dsdrelay changed
-cargo install --path ~/src/panio/dsdble    --root ~/.local/libexec/panio  # if dsdble changed (Linux build needs libdbus-1-dev)
-cargo install --path ~/src/panio/phidget   --root ~/.local/libexec/panio  # if phidget changed
-cargo install --path ~/src/panio/usbtoggle --root ~/.local/libexec/panio  # if usbtoggle changed
-cargo install --path ~/src/panio/hidrig    --root ~/.local/libexec/panio  # if hidrig changed
-cargo install --path ~/src/panio/ch9329    --root ~/.local/libexec/panio  # if ch9329 changed
-cargo install --path ~/src/panio/shellyplug --root ~/.local/libexec/panio # if shellyplug changed
-cargo install --path ~/src/panio/kasaplug  --root ~/.local/libexec/panio  # if kasaplug changed
-cargo install --path ~/src/panio/amt       --root ~/.local/libexec/panio  # if amt changed
-UV_TOOL_BIN_DIR=~/.local/libexec/panio/bin uv tool install --force ~/src/panio/zigplug # if zigplug changed
+cargo install --path ~/src/panio/helpers/hdmicap   --root ~/.local/libexec/panio  # if hdmicap changed
+cargo install --path ~/src/panio/helpers/serialcap --root ~/.local/libexec/panio  # if serialcap changed
+cargo install --path ~/src/panio/helpers/netbootd  --root ~/.local/libexec/panio  # if netbootd changed (re-run `panio setup` to re-setuid the helper on macOS)
+cargo install --path ~/src/panio/helpers/cambrionix --root ~/.local/libexec/panio # if cambrionix changed
+cargo install --path ~/src/panio/helpers/dsdrelay  --root ~/.local/libexec/panio  # if dsdrelay changed
+cargo install --path ~/src/panio/helpers/dsdble    --root ~/.local/libexec/panio  # if dsdble changed (Linux build needs libdbus-1-dev)
+cargo install --path ~/src/panio/helpers/phidget   --root ~/.local/libexec/panio  # if phidget changed
+cargo install --path ~/src/panio/helpers/usbtoggle --root ~/.local/libexec/panio  # if usbtoggle changed
+cargo install --path ~/src/panio/helpers/hidrig    --root ~/.local/libexec/panio  # if hidrig changed
+cargo install --path ~/src/panio/helpers/ch9329    --root ~/.local/libexec/panio  # if ch9329 changed
+cargo install --path ~/src/panio/helpers/shellyplug --root ~/.local/libexec/panio # if shellyplug changed
+cargo install --path ~/src/panio/helpers/kasaplug  --root ~/.local/libexec/panio  # if kasaplug changed
+cargo install --path ~/src/panio/helpers/amt       --root ~/.local/libexec/panio  # if amt changed
+UV_TOOL_BIN_DIR=~/.local/libexec/panio/bin uv tool install --force ~/src/panio/helpers/zigplug # if zigplug changed
 ```
 
 ---

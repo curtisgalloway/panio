@@ -5,7 +5,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # CH9329 USB-HID bridge — clean-room driver spec
 
-> **Status: implemented.** The host-side [`ch9329`](../ch9329/README.md) crate
+> **Status: implemented.** The host-side [`ch9329`](../helpers/ch9329/README.md) crate
 > speaks this protocol — an **external helper** wired in through the generic
 > `hid` channel like any other injector (`panio hid set --cmd "ch9329 -d
 > <uart>"`), with no device-specific code in `cli/`. It exposes the same CLI

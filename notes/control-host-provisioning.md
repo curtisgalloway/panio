@@ -184,7 +184,7 @@ two DUTs:
 |---|---|
 | `serialcap` | ≤ 11.5 KB/s per 115200-baud console — negligible |
 | `netbootd` | bursty: kernel+initramfs at line rate for seconds per boot, then idle |
-| `hdmicap` | MJPEG dongles are teed compressed to `/preview` **without re-encode** (Linux MJPEG tee, `hdmicap/src/capture.rs`) — a few % of one core |
+| `hdmicap` | MJPEG dongles are teed compressed to `/preview` **without re-encode** (Linux MJPEG tee, `helpers/hdmicap/src/capture.rs`) — a few % of one core |
 | `video shot` | one turbojpeg decode on demand |
 | `video read` | the only heavy op: decode + Tesseract, on the order of 1–3 s on a Pi 4, ~1 s on a Pi 5 — per-call latency, not sustained load |
 

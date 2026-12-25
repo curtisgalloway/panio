@@ -18,7 +18,7 @@ NOVNC_INTEGRITY="sha512-ucEJOx4T2avIRCleodk7YobZj5O2Ga2AeLfQ69A/yjG9HHba2+PDgwSk
 ESBUILD_VERSION="0.28.2"
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-assets="$root/hdmicap/assets"
+assets="$root/helpers/hdmicap/assets"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 

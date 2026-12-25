@@ -16,7 +16,9 @@
 # Sync crate sources to the Windows bench host for a build there.
 #
 # Usage: WINDOWS_HOST=<ssh host> WINDOWS_DEST=<path on host> \
-#          scripts/sync-windows.sh <crate> [crate...]
+#          scripts/sync-windows.sh <crate-dir> [crate-dir...]
+#
+# A crate-dir is a path from the repo root: cli, secret, helpers/hdmicap.
 #
 # WINDOWS_HOST is the ssh destination (a hostname or an ~/.ssh/config alias) and
 # WINDOWS_DEST the checkout on it, in the forward-slash form the host's tar takes
@@ -33,7 +35,7 @@
 set -euo pipefail
 
 if [ -z "${WINDOWS_HOST:-}" ] || [ -z "${WINDOWS_DEST:-}" ] || [ "$#" -eq 0 ]; then
-  echo "usage: WINDOWS_HOST=<ssh host> WINDOWS_DEST=<path on host> $0 <crate> [crate...]" >&2
+  echo "usage: WINDOWS_HOST=<ssh host> WINDOWS_DEST=<path on host> $0 <crate-dir> [crate-dir...]" >&2
   echo "  WINDOWS_HOST  ssh destination of the Windows bench host (no default)" >&2
   echo "  WINDOWS_DEST  checkout path on it, forward slashes, e.g. C:/src/panio (no default)" >&2
   exit 2

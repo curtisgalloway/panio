@@ -203,7 +203,7 @@ disabled and a web UI that must enable it, so the setup is a procedure: the
 bundled `managed-switch` skill (`panio skill managed-switch`, or
 [on GitHub](https://github.com/curtisgalloway/panio/blob/main/skills/managed-switch/SKILL.md))
 takes a factory-default switch to a working link hook. The rationale is
-here and the commands are there. Protocol facts: `switchport/AGENTS.md`.
+here and the commands are there. Protocol facts: `helpers/switchport/AGENTS.md`.
 
 The factory D-Link has SNMP communities `private` (read-write) and `public`
 (read-only), and SNMP is cleartext. Enabling SNMP with the factory read-write

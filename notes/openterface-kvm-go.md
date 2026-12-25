@@ -131,7 +131,7 @@ Key parts (from the published BOMs):
 ## The CH9329 protocol works, with one difference
 
 The CH32V208 speaks the CH9329 frame protocol, so the existing
-[`ch9329`](../ch9329/README.md) helper drives it as-is:
+[`ch9329`](../helpers/ch9329/README.md) helper drives it as-is:
 
 ```
 $ ch9329 -d /dev/cu.usbmodem51201 info

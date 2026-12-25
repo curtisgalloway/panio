@@ -8,8 +8,8 @@ build/
 .mypy_cache/
 .pytest_cache/
 packaging/stage/
-hidrig/host/hid_seize_reports
-hidrig/host/hid_capture_usb
+helpers/hidrig/host/hid_seize_reports
+helpers/hidrig/host/hid_capture_usb
 site/
 
 # macOS

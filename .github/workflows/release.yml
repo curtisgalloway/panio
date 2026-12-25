@@ -100,20 +100,20 @@ jobs:
           key: ${{ matrix.arch }}
           workspaces: |
             cli
-            hdmicap
-            serialcap
-            netbootd
-            cambrionix
-            dsdrelay
-            dsdble
-            phidget
-            usbtoggle
-            hidrig
-            ch9329
-            shellyplug
-            kasaplug
-            switchport
-            amt
+            helpers/hdmicap
+            helpers/serialcap
+            helpers/netbootd
+            helpers/cambrionix
+            helpers/dsdrelay
+            helpers/dsdble
+            helpers/phidget
+            helpers/usbtoggle
+            helpers/hidrig
+            helpers/ch9329
+            helpers/shellyplug
+            helpers/kasaplug
+            helpers/switchport
+            helpers/amt
 
       # GITHUB_SHA, not `git rev-parse`: the container's uid differs from the
       # workspace owner, so git refuses with "dubious ownership" (and the
@@ -135,9 +135,10 @@ jobs:
           CARGO_PROFILE_RELEASE_STRIP: symbols
           PANIO_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          for crate in cli $HELPERS; do
-            echo "==> cargo build --release ($crate)"
-            cargo build --release --manifest-path "$crate/Cargo.toml"
+          cargo build --release --manifest-path cli/Cargo.toml
+          for helper in $HELPERS; do
+            echo "==> cargo build --release ($helper)"
+            cargo build --release --manifest-path "helpers/$helper/Cargo.toml"
           done
 
       - name: Stage package tree
@@ -145,13 +146,13 @@ jobs:
           mkdir -p packaging/stage/bin packaging/stage/libexec
           install -m 0755 cli/target/release/panio packaging/stage/bin/
           for helper in $HELPERS; do
-            install -m 0755 "$helper/target/release/$helper" packaging/stage/libexec/
+            install -m 0755 "helpers/$helper/target/release/$helper" packaging/stage/libexec/
           done
-          install -m 0755 ocr/linuxocr packaging/stage/libexec/
+          install -m 0755 helpers/ocr/linuxocr packaging/stage/libexec/
           # The GUI-mode engine. The script ships; its ~317 MB venv does not —
           # `panio setup` builds that only when a lab file sets
           # `ocr_mode = "gui"`, so a .deb stays a .deb.
-          install -m 0755 ocr/rapidocr packaging/stage/libexec/
+          install -m 0755 helpers/ocr/rapidocr packaging/stage/libexec/
 
       # The .deb is checked against the checksums.txt goreleaser publishes
       # alongside it before apt installs it as root — a swapped download would
@@ -316,20 +317,20 @@ jobs:
           key: windows-x86_64
           workspaces: |
             cli
-            hdmicap
-            serialcap
-            netbootd
-            cambrionix
-            dsdrelay
-            dsdble
-            phidget
-            usbtoggle
-            hidrig
-            ch9329
-            shellyplug
-            kasaplug
-            switchport
-            amt
+            helpers/hdmicap
+            helpers/serialcap
+            helpers/netbootd
+            helpers/cambrionix
+            helpers/dsdrelay
+            helpers/dsdble
+            helpers/phidget
+            helpers/usbtoggle
+            helpers/hidrig
+            helpers/ch9329
+            helpers/shellyplug
+            helpers/kasaplug
+            helpers/switchport
+            helpers/amt
 
       # The portable layout the CLI's helper lookup expects on Windows:
       #   panio\panio.exe        <- the only thing that goes on PATH
@@ -348,17 +349,17 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Copy-Item cli/target/release/panio.exe "$stage/panio.exe"
           foreach ($h in "$env:HELPERS".Split(" ")) {
-            cargo build --release --manifest-path "$h/Cargo.toml"
+            cargo build --release --manifest-path "helpers/$h/Cargo.toml"
             if ($LASTEXITCODE -ne 0) { exit 1 }
-            Copy-Item "$h/target/release/$h.exe" "$stage/libexec/$h.exe"
+            Copy-Item "helpers/$h/target/release/$h.exe" "$stage/libexec/$h.exe"
           }
           # The OCR helper is per-platform and not a workspace crate, so it is
           # built explicitly rather than coming from $env:HELPERS. Without it a
           # Windows install has no OCR at all — `panio video read` would have
           # nothing to call. See docs/dev/ocr.md.
-          cargo build --release --manifest-path ocr/winocr/Cargo.toml
+          cargo build --release --manifest-path helpers/ocr/winocr/Cargo.toml
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          Copy-Item ocr/winocr/target/release/winocr.exe "$stage/libexec/winocr.exe"
+          Copy-Item helpers/ocr/winocr/target/release/winocr.exe "$stage/libexec/winocr.exe"
           # netbootd's privileged BPF helper is a macOS-only setuid binary; it
           # builds to a stub off macOS and has no business in a Windows zip.
           Get-ChildItem "$stage/libexec" | Select-Object -ExpandProperty Name
@@ -537,20 +538,20 @@ jobs:
           key: macos-universal
           workspaces: |
             cli
-            hdmicap
-            serialcap
-            netbootd
-            cambrionix
-            dsdrelay
-            dsdble
-            phidget
-            usbtoggle
-            hidrig
-            ch9329
-            shellyplug
-            kasaplug
-            switchport
-            amt
+            helpers/hdmicap
+            helpers/serialcap
+            helpers/netbootd
+            helpers/cambrionix
+            helpers/dsdrelay
+            helpers/dsdble
+            helpers/phidget
+            helpers/usbtoggle
+            helpers/hidrig
+            helpers/ch9329
+            helpers/shellyplug
+            helpers/kasaplug
+            helpers/switchport
+            helpers/amt
 
       - name: Determine version
         id: version
@@ -576,13 +577,13 @@ jobs:
       # `-arch` to the system clang — verified locally on both targets, no
       # extra Homebrew package needed for either slice (turbojpeg/nasm are a
       # Linux-only dependency, gated to `target_os = "linux"` in
-      # hdmicap/Cargo.toml; nothing else in $HELPERS carries a build.rs or a
+      # helpers/hdmicap/Cargo.toml; nothing else in $HELPERS carries a build.rs or a
       # macOS-specific native dependency, including netbootd's pnet_datalink
       # and its /dev/bpf FFI, which is plain libc, no bindgen).
       #
       # netbootd's Cargo.toml declares two [[bin]] targets — netbootd and
       # netbootd-bpf-helper, the setuid-root privilege-separation helper for
-      # the macOS raw-frame send path (netbootd/src/bpf.rs, cli/src/setup.rs)
+      # the macOS raw-frame send path (helpers/netbootd/src/bpf.rs, cli/src/setup.rs)
       # — and a bare `cargo build --release` builds both from one
       # manifest-path invocation, so no separate loop entry is needed for it.
       - name: Build release binaries (both targets)
@@ -592,13 +593,14 @@ jobs:
         run: |
           set -euo pipefail
           for target in aarch64-apple-darwin x86_64-apple-darwin; do
-            for crate in cli $HELPERS; do
-              echo "==> cargo build --release --target $target ($crate)"
-              cargo build --release --target "$target" --manifest-path "$crate/Cargo.toml"
+            cargo build --release --target "$target" --manifest-path cli/Cargo.toml
+            for helper in $HELPERS; do
+              echo "==> cargo build --release --target $target ($helper)"
+              cargo build --release --target "$target" --manifest-path "helpers/$helper/Cargo.toml"
             done
           done
 
-      # visionocr is not a workspace crate (see ocr/visionocr.swift); built
+      # visionocr is not a workspace crate (see helpers/ocr/visionocr.swift); built
       # explicitly with swiftc, the same way the Windows job builds winocr
       # explicitly rather than from $HELPERS. macos12.0 is the lowest
       # deployment target tried, per the task; it compiled clean for both
@@ -608,8 +610,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist-stage
-          swiftc -O -target arm64-apple-macos12.0 -o dist-stage/visionocr-arm64 ocr/visionocr.swift
-          swiftc -O -target x86_64-apple-macos12.0 -o dist-stage/visionocr-x86_64 ocr/visionocr.swift
+          swiftc -O -target arm64-apple-macos12.0 -o dist-stage/visionocr-arm64 helpers/ocr/visionocr.swift
+          swiftc -O -target x86_64-apple-macos12.0 -o dist-stage/visionocr-x86_64 helpers/ocr/visionocr.swift
 
       # The keg layout `helper_dirs()`/`skills_dirs()` expect from a
       # relocated install (cli/src/daemons.rs, cli/src/skills.rs): the CLI's
@@ -629,8 +631,8 @@ jobs:
             "cli/target/x86_64-apple-darwin/release/panio"
           for helper in $HELPERS; do
             lipo -create -output "$root/libexec/bin/$helper" \
-              "$helper/target/aarch64-apple-darwin/release/$helper" \
-              "$helper/target/x86_64-apple-darwin/release/$helper"
+              "helpers/$helper/target/aarch64-apple-darwin/release/$helper" \
+              "helpers/$helper/target/x86_64-apple-darwin/release/$helper"
           done
           lipo -create -output "$root/libexec/bin/visionocr" \
             dist-stage/visionocr-arm64 dist-stage/visionocr-x86_64
@@ -639,8 +641,8 @@ jobs:
           # this up by name via find_binary("netbootd-bpf-helper"), which
           # searches this same libexec/bin dir.
           lipo -create -output "$root/libexec/bin/netbootd-bpf-helper" \
-            "netbootd/target/aarch64-apple-darwin/release/netbootd-bpf-helper" \
-            "netbootd/target/x86_64-apple-darwin/release/netbootd-bpf-helper"
+            "helpers/netbootd/target/aarch64-apple-darwin/release/netbootd-bpf-helper" \
+            "helpers/netbootd/target/x86_64-apple-darwin/release/netbootd-bpf-helper"
 
           for skill in skills/*/SKILL.md; do
             name="$(basename "$(dirname "$skill")")"
@@ -797,7 +799,7 @@ jobs:
             "$root/libexec/bin/$helper" --help >/dev/null
           done
           # netbootd-bpf-helper takes no --help; called with no arguments it
-          # prints a usage line and exits 2 (netbootd/src/bin/netbootd-bpf-helper.rs) —
+          # prints a usage line and exits 2 (helpers/netbootd/src/bin/netbootd-bpf-helper.rs) —
           # confirms the binary actually runs without needing the root
           # privilege its real invocation requires.
           if "$root/libexec/bin/netbootd-bpf-helper" 2>&1; then
@@ -809,7 +811,7 @@ jobs:
             "$root/bin/panio" helper visionocr "$flag" >/dev/null
           done
           # visionocr reads an image and prints the v1 OCR
-          # JSON envelope (ocr/visionocr.swift). Decode a tiny (8x8, 72-byte)
+          # JSON envelope (helpers/ocr/visionocr.swift). Decode a tiny (8x8, 72-byte)
           # synthetic PNG and confirm the binary actually decodes it through
           # Vision/CoreGraphics/ImageIO and emits that envelope — not just
           # that the process starts.

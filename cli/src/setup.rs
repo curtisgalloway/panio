@@ -33,6 +33,10 @@ use std::process::Command;
 
 use anyhow::{anyhow, bail, Result};
 
+/// Where the helper sources live in a checkout: every helper `setup` builds or
+/// copies is `<repo>/helpers/<name>`.
+const HELPERS_DIR: &str = "helpers";
+
 /// The helper crates `setup` builds and installs into libexec, in order. The
 /// `cli` crate (the `panio` binary itself) installs separately onto PATH.
 const HELPER_CRATES: [&str; 14] = [
@@ -60,9 +64,9 @@ const GO_HELPERS: [&str; 1] = ["jetkvm"];
 
 fn is_repo_root(d: &Path) -> bool {
     d.join("Makefile").is_file()
-        && d.join("ocr").is_dir()
+        && d.join(HELPERS_DIR).join("ocr").is_dir()
         && d.join("cli/Cargo.toml").is_file()
-        && d.join("hdmicap/Cargo.toml").is_file()
+        && d.join(HELPERS_DIR).join("hdmicap/Cargo.toml").is_file()
 }
 
 /// Locate the panio source checkout: the current directory and its parents.
@@ -250,7 +254,7 @@ fn helper_safe_to_setuid(_helper: &Path) -> Result<()> {
 }
 
 /// Finish platform setup for a packaged install (Homebrew, .deb, tarball) —
-/// Build the venv `ocr/rapidocr` re-execs into, when a lab file asks for it.
+/// Build the venv `helpers/ocr/rapidocr` re-execs into, when a lab file asks for it.
 ///
 /// Only built when some target sets `ocr_mode = "gui"`. It is ~317 MB
 /// (onnxruntime 58 MB, PP-OCRv6 models 31 MB, numpy/opencv the rest) and most
@@ -582,7 +586,7 @@ fn rust_only_done_message(os: &str, skills_ok: bool) -> String {
 enum ZigplugOutcome {
     /// Off this run's step list — `run` never looked at the checkout or uv.
     Skipped,
-    /// No `zigplug/pyproject.toml` in the checkout.
+    /// No `helpers/zigplug/pyproject.toml` in the checkout.
     SourceMissing,
     /// uv is not installed.
     UvMissing,
@@ -605,7 +609,7 @@ fn zigplug_step(will: bool, repo: &Path, libexec: &Path) -> ZigplugOutcome {
     if !will {
         return ZigplugOutcome::Skipped;
     }
-    let zigplug_dir = repo.join("zigplug");
+    let zigplug_dir = repo.join(HELPERS_DIR).join("zigplug");
     if !zigplug_dir.join("pyproject.toml").is_file() {
         println!("  … zigplug: source not found, skipped");
         return ZigplugOutcome::SourceMissing;
@@ -649,7 +653,7 @@ fn zigplug_step(will: bool, repo: &Path, libexec: &Path) -> ZigplugOutcome {
 enum JetKvmOutcome {
     /// Off this run's step list — `run` never looked at the checkout or `go`.
     Skipped,
-    /// No `jetkvm/go.mod` in the checkout.
+    /// No `helpers/jetkvm/go.mod` in the checkout.
     SourceMissing,
     /// `go` is not installed.
     GoMissing,
@@ -669,7 +673,7 @@ fn jetkvm_step(will: bool, repo: &Path, libexec: &Path) -> JetKvmOutcome {
         return JetKvmOutcome::Skipped;
     }
     let [name] = GO_HELPERS;
-    let dir = repo.join(name);
+    let dir = repo.join(HELPERS_DIR).join(name);
     if !dir.join("go.mod").is_file() {
         println!("  … jetkvm: source not found, skipped");
         return JetKvmOutcome::SourceMissing;
@@ -770,7 +774,7 @@ pub fn run(repo: &Path, rust_only: bool, lab_flag: Option<&str>) -> Result<()> {
 
     // Helpers go to the private libexec dir (--root), keeping them off PATH.
     for crate_name in HELPER_CRATES {
-        let crate_dir = repo.join(crate_name);
+        let crate_dir = repo.join(HELPERS_DIR).join(crate_name);
         if !crate_dir.join("Cargo.toml").is_file() {
             println!(
                 "  … {crate_name}: source not found at {}, skipping",
@@ -850,7 +854,7 @@ pub fn run(repo: &Path, rust_only: bool, lab_flag: Option<&str>) -> Result<()> {
     // on Windows, a linuxocr copy on Linux. See docs/dev/ocr.md.
     if will(SourceStep::OcrHelper) {
         if cfg!(windows) {
-            let source = repo.join("ocr/winocr");
+            let source = repo.join(HELPERS_DIR).join("ocr/winocr");
             if !source.join("Cargo.toml").is_file() {
                 println!("  … winocr: source not found, skipped");
             } else {
@@ -870,7 +874,7 @@ pub fn run(repo: &Path, rust_only: bool, lab_flag: Option<&str>) -> Result<()> {
                 }
             }
         } else if cfg!(target_os = "macos") {
-            let source = repo.join("ocr/visionocr.swift");
+            let source = repo.join(HELPERS_DIR).join("ocr/visionocr.swift");
             let dest = libexec.join("visionocr");
             if !source.is_file() {
                 println!("  … visionocr: source not found, skipped");
@@ -891,7 +895,7 @@ pub fn run(repo: &Path, rust_only: bool, lab_flag: Option<&str>) -> Result<()> {
                 }
             }
         } else {
-            let source = repo.join("ocr/linuxocr");
+            let source = repo.join(HELPERS_DIR).join("ocr/linuxocr");
             let dest = libexec.join("linuxocr");
             if source.is_file() {
                 std::fs::copy(&source, &dest)?;
@@ -903,7 +907,7 @@ pub fn run(repo: &Path, rust_only: bool, lab_flag: Option<&str>) -> Result<()> {
             // rapidocr: the GUI-mode engine on Linux. The script is small and always
             // copied; the heavy part is its venv, installed only when a lab file
             // actually asks for GUI OCR.
-            let rsrc = repo.join("ocr/rapidocr");
+            let rsrc = repo.join(HELPERS_DIR).join("ocr/rapidocr");
             if rsrc.is_file() {
                 let rdest = libexec.join("rapidocr");
                 std::fs::copy(&rsrc, &rdest)?;
@@ -1025,7 +1029,7 @@ mod tests {
             "off the step list, zigplug must return before the checkout or uv"
         );
         // On the list it looks, and says so — this scratch repo has no
-        // zigplug/, which is what stops the test touching a real uv.
+        // helpers/zigplug/, which is what stops the test touching a real uv.
         assert_eq!(
             zigplug_step(true, repo.path(), libexec.path()),
             ZigplugOutcome::SourceMissing,
@@ -1042,7 +1046,7 @@ mod tests {
     /// Same contract as zigplug: off the step list `jetkvm_step` must return
     /// before it looks for the checkout or a Go toolchain, so `--rust-only`
     /// never reaches `go`. On the list it reports what it found, and the
-    /// scratch repo here has no `jetkvm/`, which is what stops the test from
+    /// scratch repo here has no `helpers/jetkvm/`, which is what stops the test from
     /// running a real build.
     #[test]
     fn rust_only_never_reaches_go_for_jetkvm() {
@@ -1193,6 +1197,33 @@ mod tests {
              it checks for was renamed or removed",
             repo.display()
         );
+    }
+
+    /// `setup` skips a helper whose source is missing and carries on, so a
+    /// wrong path would read as a successful run with no helpers installed.
+    #[test]
+    fn every_helper_source_is_where_setup_looks() {
+        let helpers = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .expect("the cli crate always has a parent directory")
+            .join(HELPERS_DIR);
+        let sources = HELPER_CRATES
+            .iter()
+            .map(|c| format!("{c}/Cargo.toml"))
+            .chain(GO_HELPERS.iter().map(|m| format!("{m}/go.mod")))
+            .chain(
+                [
+                    "zigplug/pyproject.toml",
+                    "ocr/visionocr.swift",
+                    "ocr/linuxocr",
+                    "ocr/rapidocr",
+                    "ocr/winocr/Cargo.toml",
+                ]
+                .map(String::from),
+            );
+        for source in sources {
+            assert!(helpers.join(&source).is_file(), "missing helpers/{source}");
+        }
     }
 
     #[test]

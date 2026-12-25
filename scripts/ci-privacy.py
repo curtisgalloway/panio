@@ -234,7 +234,12 @@ def read_text(root, rel):
 
 
 def component(rel):
-    return rel.split("/", 1)[0] if "/" in rel else None
+    """The component a file belongs to: `helpers/<name>/...` is <name>, any
+    other directory is its top-level name."""
+    parts = rel.split("/")
+    if len(parts) > 2 and parts[0] == "helpers":
+        return parts[1]
+    return parts[0] if len(parts) > 1 else None
 
 
 def shipped(rel):

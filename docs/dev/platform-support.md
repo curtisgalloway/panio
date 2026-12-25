@@ -174,7 +174,8 @@ checkout path are private and live outside this repo) is reached over SSH, which
 lands in PowerShell 7. `$HOME` there is the Windows account's `C:\Users\…`, a
 different account name than on the Mac, and the repo is cloned under it.
 `WINDOWS_HOST=<ssh host> WINDOWS_DEST=<checkout, forward slashes>
-scripts/sync-windows.sh <crate>…` pushes sources there; both variables are required,
+scripts/sync-windows.sh <crate-dir>…` (paths from the repo root, e.g. `cli secret
+helpers/hdmicap`) pushes sources there; both variables are required,
 with no defaults, and the script excludes `target/` (gigabytes; stalls the
 transfer). The MSVC linker resolves without a Developer Prompt.
 
@@ -187,7 +188,7 @@ Per-subsystem behavior:
 
 - **OCR backend.**
   - *macOS:* Apple Vision (`visionocr.swift`, compiled by `panio setup`).
-  - *Linux:* Tesseract (`ocr/linuxocr`, copied by `panio setup`; needs the
+  - *Linux:* Tesseract (`helpers/ocr/linuxocr`, copied by `panio setup`; needs the
     `tesseract-ocr` package).
   - *Windows:* none. A port would supply a third binary behind the same stdin-PNG →
     stdout-text interface, exposed via `PANIO_VISIONOCR`.
@@ -236,7 +237,7 @@ Per-subsystem behavior:
     analogue, so a lab file pinned to `COM7` is less stable than a Linux by-id path;
     the number can move on re-enumeration.
 - **hdmicap capture + build deps.**
-  - *macOS:* our AVFoundation layer (`hdmicap/src/capture_avf.m`); no packages
+  - *macOS:* our AVFoundation layer (`helpers/hdmicap/src/capture_avf.m`); no packages
     beyond the Xcode toolchain.
   - *Linux:* V4L2 with a raw-MJPEG tee. Building needs `build-essential pkg-config
     libclang-dev clang` (V4L2 bindgen via `v4l2-sys-mit`) plus `cmake nasm` (the
@@ -249,7 +250,7 @@ Per-subsystem behavior:
     bytes at 1080p), so `frame()` must trim it to the `Metadata.bytesused` the
     driver filled. Skipping the trim is invisible to consumers (JPEG decoders stop
     at EOI) but ships a 216 KB frame inside a 4.1 MB part, 94.8% zeros.
-  - *Windows:* our Media Foundation layer (`hdmicap/src/capture_mf.rs`), delivering
+  - *Windows:* our Media Foundation layer (`helpers/hdmicap/src/capture_mf.rs`), delivering
     NV12 so it reuses the macOS pixel path. It enumerates the device's *native*
     media types and selects one explicitly (as with AVFoundation), which is why an
     Openterface captures at 3840x2160 instead of a rescaled 1080p. MJPEG-only
