@@ -102,7 +102,7 @@ Exposing panio's primitives to hardware-CI orchestrators, without owning test or
 |---|---|
 | [Gap analysis](dev/ci-integration/gap-analysis.md) | Per-primitive (power/serial/deploy/boot) × per-ecosystem (KernelCI/LAVA, Fuchsia/botanist) deltas. |
 | [Integration design](dev/ci-integration/design.md) | Device-control API + LAVA and botanist adapters. |
-| [Related work: panio vs. labgrid](dev/ci-integration/related-work.md) | panio compared with labgrid and Redfish. |
+| [Related work](dev/ci-integration/related-work.md) | panio compared with labgrid, Jumpstarter and Redfish. |
 | [Redfish provider (design sketch)](dev/ci-integration/redfish-provider.md) | A Redfish API in front of BMC-less boards for Ironic/Metal3/LAVA. |
 
 ## Notes: design records & bring-up findings
