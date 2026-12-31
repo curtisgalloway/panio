@@ -7,7 +7,7 @@
 > Channels of one target may live on different control hosts; each command
 > routes per channel. Not yet built: see [What's deferred](#whats-deferred) and
 > the [implementation plan](https://github.com/curtisgalloway/panio/blob/main/notes/distributed-control-plan.md).
-> Compare [panio vs. labgrid](dev/ci-integration/related-work.md).
+> Compare [panio, labgrid and Jumpstarter](dev/ci-integration/related-work.md).
 
 From your dev machine you run `panio console fortune`, and panio does the
 right thing on whichever control host `fortune` is wired to. You describe the
